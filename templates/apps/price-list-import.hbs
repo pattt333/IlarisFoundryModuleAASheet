@@ -1,0 +1,66 @@
+<section class="iaas-price-import">
+    <p>Markdown-Datei auswählen und Einträge prüfen. Waffen werden separat abgeglichen; Rüstungen bleiben unverändert.</p>
+    <div class="iaas-import-controls">
+        <label>Datei <input type="file" accept=".md,text/markdown,text/plain" data-file></label>
+        {{#if fileName}}<span>{{fileName}}</span>{{/if}}
+        <label>Zielkompendium
+            <select data-pack>
+                <option value="">Bitte auswählen</option>
+                <option value="__new__" {{#if createNew}}selected{{/if}}>Neues Weltkompendium</option>
+                {{#each packs}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+        </label>
+        <label>Name für neues Kompendium <input type="text" data-new-pack maxlength="100"></label>
+        <label><input type="checkbox" data-duplicates> Auch vorhandene Namen als zusätzliche Kopien importieren</label>
+    </div>
+    {{#if result}}
+    <section class="iaas-import-result">
+        <strong>Import: {{result.created.length}} erstellt, {{result.skipped.length}} übersprungen, {{result.failed.length}} fehlgeschlagen.</strong>
+        {{#each result.created}}<p>Erstellt: {{name}} ({{id}})</p>{{/each}}
+        {{#each result.skipped}}<p>Übersprungen: {{this}}</p>{{/each}}
+        {{#each result.failed}}<p>Fehler: {{name}} – {{error}}</p>{{/each}}
+    </section>
+    {{/if}}
+    <button type="button" data-action="planWeapons">Waffenpreise und K-Werte prüfen</button>
+    {{#if weaponResult}}
+    <section><strong>Waffenabgleich: {{weaponResult.updated.length}} aktualisiert, {{weaponResult.failed.length}} fehlgeschlagen.</strong>
+        {{#each weaponResult.updated}}<p>Aktualisiert: {{this}}</p>{{/each}}
+        {{#each weaponResult.failed}}<p>Fehler: {{name}} – {{error}}</p>{{/each}}
+    </section>
+    {{/if}}
+    {{#if weaponPlan}}
+    <section>
+        <h3>Waffenabgleich – nur eindeutige Treffer in entsperrten Weltkompendien</h3>
+        {{#each weaponPlan.unavailable}}<p class="iaas-import-warning">Kompendium nicht verfügbar: {{this}}</p>{{/each}}
+        <div class="iaas-import-list"><table><thead><tr><th>Auswahl</th><th>Waffe</th><th>Kompendium / Status</th><th>Preis alt → neu</th><th>K alt → neu</th></tr></thead><tbody>
+        {{#each weaponPlan.rows}}
+        <tr><td>{{#if ready}}<input type="checkbox" data-weapon-row value="{{id}}">{{/if}}</td><td>{{name}}</td><td>{{packId}} {{status}}</td><td>{{oldPriceLabel}} → {{newPriceLabel}}</td><td>{{oldKLabel}} → {{newKLabel}}</td></tr>
+        {{/each}}
+        </tbody></table></div>
+        <button type="button" data-action="updateWeapons">Ausgewählte Waffen aktualisieren</button>
+    </section>
+    {{/if}}
+    <div class="iaas-import-list">
+        {{#each tables}}
+        <section data-table>
+            <h3>{{category}} (Tabelle, Zeile {{line}})</h3>
+            <p>Spalten: {{#each headers}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
+            {{#each warnings}}<p class="iaas-import-warning">{{this}}</p>{{/each}}
+            {{#if excluded}}<p class="iaas-import-warning">Waffen/Rüstungen werden nicht als allgemeine Gegenstände importiert.</p>{{else}}
+            {{#if supported}}
+            <label><input type="checkbox" data-select-table> Alle Einträge dieser Tabelle auswählen (Typ: Gegenstand)</label>
+            <table>
+                <thead><tr><th>Auswahl</th><th>Zeile</th><th>Gegenstand</th><th>Preisangabe</th><th>Hinweis</th></tr></thead>
+                <tbody>
+                {{#each rows}}
+                <tr><td><input type="checkbox" data-row value="{{id}}"></td><td>{{line}}</td><td>{{name}}</td><td>{{priceText}}</td><td>{{#if duplicate}}Bereits im Ziel{{/if}}</td></tr>
+                {{/each}}
+                </tbody>
+            </table>
+            {{/if}}
+            {{/if}}
+        </section>
+        {{/each}}
+    </div>
+    <button type="button" data-action="import"><i class="fas fa-file-import"></i> Ausgewählte Gegenstände importieren</button>
+</section>

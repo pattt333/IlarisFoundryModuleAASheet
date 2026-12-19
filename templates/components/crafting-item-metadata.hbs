@@ -1,0 +1,10 @@
+<fieldset class="iaas-crafting-metadata">
+    <legend>IAAS: Gegenstandsdaten</legend>
+    <label>Kategorie <input type="text" data-crafting="category" value="{{data.category}}" {{#unless editable}}disabled{{/unless}}></label>
+    <label>Materialart <input type="text" data-crafting="material" value="{{data.material}}" {{#unless editable}}disabled{{/unless}}></label>
+    <label>Materialqualität (MQ) <input type="number" min="0" max="5" step="1" data-crafting="materialQuality" value="{{data.materialQuality}}" {{#unless editable}}disabled{{/unless}}></label>
+    <label>Gegenstandsqualität (GQ) <input type="number" min="0" max="5" step="1" data-crafting="itemQuality" value="{{data.itemQuality}}" {{#unless editable}}disabled{{/unless}}></label>
+    {{#if weapon}}<label>K-Wert <input type="number" step="any" data-crafting="kValue" value="{{data.kValue}}" {{#unless editable}}disabled{{/unless}}></label>{{/if}}
+    {{#if data.originalPrice}}<p>Preisangabe der Quelle: {{data.originalPrice}}</p>{{/if}}
+    {{#if editable}}<button type="button" data-crafting-save>Gegenstandsdaten speichern</button>{{/if}}
+</fieldset>

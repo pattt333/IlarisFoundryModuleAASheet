@@ -29,7 +29,8 @@
     "styles/mass-initiative-dialog.css",
     "styles/ai-creature-dialog.css",
     "styles/combat-dock.css",
-    "styles/weapon-builder-dialog.css"
+    "styles/weapon-builder-dialog.css",
+    "styles/price-list-import.css"
   ],
   "relationships": {
     "systems": [

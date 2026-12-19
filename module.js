@@ -18,6 +18,8 @@ import { IlarisAlternativeAiCreatureDialog } from './scripts/apps/ai-creature-di
 import { VorteileCacheRefresh } from './scripts/apps/vorteile-cache-refresh.js';
 import { registerHandlebarsHelpers } from './scripts/handlebars-helpers.js';
 import { shouldHandleWeapon } from './scripts/components/fernkampfoption.js';
+import { PriceListImport } from './scripts/apps/price-list-import.js';
+import { registerCraftingItemMetadata } from './scripts/components/crafting-item-metadata.js';
 import {
     addFernkampfoption,
     applyItemToTarget,
@@ -177,6 +179,15 @@ Hooks.on('deleteItem', (item, options, userId) => {
 Hooks.once('init', async function () {
     registerSkillActionSettings();
     registerEffectTimeAdvanceQuery();
+    registerCraftingItemMetadata();
+    game.settings.registerMenu(MODULE_ID, 'priceListImport', {
+        name: 'Markdown-Preisliste importieren',
+        label: 'Preisliste importieren',
+        hint: 'Erstellt Gegenstände aus einer Markdown-Tabelle in einem Weltkompendium.',
+        icon: 'fas fa-file-import',
+        type: PriceListImport,
+        restricted: true,
+    });
     console.log('Ilaris Alternative Actor Sheet | Initializing module');
 
     // Register module settings
