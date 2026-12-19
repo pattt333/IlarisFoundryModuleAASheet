@@ -22,6 +22,7 @@ import {
     mayAdvanceEffectTime,
 } from './components/effect-time-advance.js';
 import { changeEffectStack, findCompatibleStack, getStackDefinition } from './components/effect-card-data.js';
+import { createRangedOption, findRangedWeapon } from './components/fernkampfoption.js';
 /**
  * Check if a weapon is a throwable weapon (Wurfwaffen skill)
  * @param {Item} item - The item to check
@@ -38,66 +39,21 @@ export function isThrowableWeapon(item) {
  * @param {Actor} actor - The actor to add the ranged weapon to
  */
 export async function addFernkampfoption(nahkampfwaffe, actor) {
-    if (actor.type !== 'held') {
-        return; // Only for "held" actors
-    }
     try {
-        // Find Fernkampfoption property
-        const fernkampfOption = nahkampfwaffe.system.eigenschaften?.find(e => e.key === 'Fernkampfoption');
-
-        if (!fernkampfOption || !fernkampfOption.parameters?.[0]) {
-            return; // No Fernkampfoption or no parameter specified
-        }
-
-        const fernkampfName = fernkampfOption.parameters[0];
-
-        // Check if THIS specific melee weapon already triggered an addition
-        const existingWeapon = actor.items.find(
-            i =>
-                i.type === 'fernkampfwaffe' &&
-                i.name === fernkampfName &&
-                i.getFlag('ilaris-alternative-actor-sheet', 'linkedMeleeId') === nahkampfwaffe.id
+        const result = await createRangedOption(nahkampfwaffe, actor, name =>
+            findRangedWeapon(name, game.settings.get('Ilaris', 'waffenPacks'), game.packs)
         );
-
-        if (existingWeapon) {
-            console.log(
-                `Ilaris Alternative Actor Sheet | Fernkampfoption: ${fernkampfName} already added for this specific melee weapon`
-            );
-            return;
+        if (result.unavailable?.length) {
+            ui.notifications.warn(`Waffenkompendien nicht verfügbar: ${result.unavailable.join(', ')}`);
         }
-
-        // Get the weapon compendium
-        const pack = game.packs.get('ilaris-alternative-actor-sheet.nenneke_regeln-waffen');
-        if (!pack) {
-            console.error(`Ilaris Alternative Actor Sheet | Weapon compendium not found`);
-            ui.notifications.warn(`Waffe nicht gefunden: ${fernkampfName}`);
-            return;
+        if (result.matches?.length > 1) {
+            console.warn('Ilaris Alternative Actor Sheet | Mehrere Fernkampfoptionen gefunden:', result.matches);
         }
-
-        // Search for the fernkampfwaffe in the compendium
-        const index = await pack.getIndex({ fields: ['name', 'type'] });
-        const fernkampfEntry = index.find(e => e.name === fernkampfName && e.type === 'fernkampfwaffe');
-
-        if (!fernkampfEntry) {
-            ui.notifications.warn(`Waffe nicht gefunden: ${fernkampfName}`);
-            return;
-        }
-
-        // Get the full document and add it to the actor
-        const fernkampfWeapon = await pack.getDocument(fernkampfEntry._id);
-        const createdItems = await actor.createEmbeddedDocuments('Item', [fernkampfWeapon.toObject()], {
-            fernkampfOptionAutoAdded: true,
-        });
-
-        const createdFernkampfwaffe = createdItems[0];
-
-        // Establish bidirectional flag links
-        await nahkampfwaffe.setFlag('ilaris-alternative-actor-sheet', 'linkedRangedId', createdFernkampfwaffe.id);
-        await createdFernkampfwaffe.setFlag('ilaris-alternative-actor-sheet', 'linkedMeleeId', nahkampfwaffe.id);
-
-        ui.notifications.info(`${fernkampfName} automatisch hinzugefügt`);
+        if (result.status === 'missing') ui.notifications.warn(`Waffe nicht gefunden: ${result.name}`);
+        if (result.status === 'created') ui.notifications.info(`${result.name} automatisch hinzugefügt`);
     } catch (error) {
-        console.error(`Ilaris Alternative Actor Sheet | Error adding Fernkampfoption:`, error);
+        console.error('Ilaris Alternative Actor Sheet | Fernkampfoption:', error);
+        ui.notifications.error(`Fernkampfoption konnte nicht hinzugefügt werden: ${error.message}`);
     }
 }
 

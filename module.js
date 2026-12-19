@@ -17,6 +17,7 @@ import { CombatDockApp } from './scripts/apps/combat-dock.js';
 import { IlarisAlternativeAiCreatureDialog } from './scripts/apps/ai-creature-dialog.js';
 import { VorteileCacheRefresh } from './scripts/apps/vorteile-cache-refresh.js';
 import { registerHandlebarsHelpers } from './scripts/handlebars-helpers.js';
+import { shouldHandleWeapon } from './scripts/components/fernkampfoption.js';
 import {
     addFernkampfoption,
     applyItemToTarget,
@@ -139,33 +140,7 @@ async function broadcastItemApplication(payload) {
  * Hook: Automatically add Fernkampfwaffe when Nahkampfwaffe with Fernkampfoption is added
  */
 Hooks.on('createItem', (item, options, userId) => {
-    // The weapon builder creates and links its own Fernkampfoption copy.
-    if (options?.weaponBuilderCreated) {
-        return;
-    }
-
-    // Skip if this item was automatically added (prevent circular dependencies)
-    if (options?.fernkampfOptionAutoAdded) {
-        return;
-    }
-
-    // Only process items added to actors
-    if (!item.parent || item.parent.documentName !== 'Actor') {
-        return;
-    }
-
-    // Only process nahkampfwaffe (allow all other item types to proceed normally)
-    if (item.type !== 'nahkampfwaffe') {
-        return;
-    }
-
-    // Only process if user is owner of the actor
-    const user = game.users.get(userId);
-    if (!user || !item.parent.testUserPermission(user, 'OWNER') || game.user.isGM) {
-        return;
-    }
-
-    // Fire and forget - don't await
+    if (!shouldHandleWeapon(item, options, userId, game.user)) return;
     addFernkampfoption(item, item.parent);
 });
 
@@ -190,7 +165,7 @@ Hooks.on('deleteItem', (item, options, userId) => {
 
     // Only process if user is owner of the actor
     const user = game.users.get(userId);
-    if (!user || !item.parent.testUserPermission(user, 'OWNER') || game.user.isGM) {
+    if (!user || userId !== game.user.id || !item.parent.testUserPermission(user, 'OWNER')) {
         return;
     }
 
