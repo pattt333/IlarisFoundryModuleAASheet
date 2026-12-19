@@ -16,4 +16,4 @@
 
 - [x] 4.1 `npm run lint` nach den Änderungen ausführen und alle neuen Verstöße beheben.
 - [x] 4.2 Die Spec-Datei `scripts/apps/_spec_/fertigkeit-dialog.spec.js` mit der im Repository vorhandenen Node-Testumgebung ausführen.
-- [ ] 4.3 In Foundry VTT 14 eine Fertigkeitsprobe für `public`, `self`, `gm` und `blind` ausführen und Chat-Erzeugung sowie Sichtbarkeit kontrollieren; zusätzlich einen alten oder ungültigen gespeicherten Kernmodus prüfen.
+- [ ] 4.3 In Foundry VTT 14 mit Ilaris 14.2.1 gemeinsam mit Aufgabe 5.3 aus `align-skill-dialogs-ilaris-14-2-1` die native Chat-Vorauswahl und die Sichtbarkeit der registrierten Modi prüfen. Die bisherige Modulnormalisierung wurde durch den Systemdialog mit `core.messageMode` abgelöst.

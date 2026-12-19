@@ -9,6 +9,8 @@
 import { IlarisAlternativeActorSheet } from './scripts/sheets/alternative-actor-sheet.js';
 import { IlarisAlternativeCreatureSheet } from './scripts/sheets/alternative-creature-sheet.js';
 import { InitiativeDialog } from './scripts/apps/initiative-dialog.js';
+import { registerFertigkeitContextHooks } from './scripts/apps/fertigkeit-dialog.js';
+import { registerSkillActionSettings } from './scripts/apps/skill-action-settings.js';
 import { MassInitiativeDialog } from './scripts/apps/mass-initiative-dialog.js';
 import { NegativeInitiativeDialog } from './scripts/apps/negative-initiative-dialog.js';
 import { CombatDockApp } from './scripts/apps/combat-dock.js';
@@ -27,6 +29,8 @@ import {
     showNoAmmunitionWarning,
     handleFumble,
     advanceEffectTimeForAllActors,
+    notifyEffectTimeAdvance,
+    registerEffectTimeAdvanceQuery,
     isThrowableWeapon,
     createThrowableWeaponPile,
     AMMUNITION_TYPES,
@@ -196,6 +200,8 @@ Hooks.on('deleteItem', (item, options, userId) => {
 
 // Module initialization hook
 Hooks.once('init', async function () {
+    registerSkillActionSettings();
+    registerEffectTimeAdvanceQuery();
     console.log('Ilaris Alternative Actor Sheet | Initializing module');
 
     // Register module settings
@@ -351,6 +357,7 @@ Hooks.once('init', async function () {
 
 Hooks.once('ready', () => {
     registerItemApplicationHandlers();
+    registerFertigkeitContextHooks();
 });
 
 /**
@@ -780,34 +787,20 @@ Hooks.on('Ilaris.postAngriff', async (rollResult, dialog) => {
  * Hook: Add scene control button for advancing time on all actors
  */
 Hooks.on('getSceneControlButtons', controls => {
+    if (!controls.tokens) return;
     controls.tokens.tools['advance-time-all'] = {
         name: 'advance-time-all',
-        title: 'Zeit vorrücken (Alle Actoren)',
+        title: 'Zeit vorrücken: Eine Effektrunde für die Szene außerhalb des Kampfes',
         icon: 'fa-solid fa-stopwatch',
         order: Object.keys(controls.tokens.tools).length,
         button: true,
         visible: game.user.isGM,
         onChange: async () => {
             try {
-                // Use shared utility function
-                const stats = await advanceEffectTimeForAllActors();
-
-                // Show success notification
-                if (stats.actorsProcessed > 0) {
-                    ui.notifications.info('Zeit für alle Actoren wurde vorgerückt');
-                    console.log(
-                        `Ilaris Alternative Actor Sheet | Advanced time: ${stats.actorsProcessed} actors, ${stats.effectsReduced} effects reduced`
-                    );
-                } else {
-                    ui.notifications.info('Keine temporären Effekte auf der Szene vorhanden');
-                }
+                notifyEffectTimeAdvance(await advanceEffectTimeForAllActors(), { scene: true });
             } catch (error) {
-                if (error.message === 'No active scene') {
-                    ui.notifications.warn('Keine aktive Szene vorhanden');
-                } else {
-                    console.error('Ilaris Alternative Actor Sheet | Error advancing time for all actors:', error);
-                    ui.notifications.error('Fehler beim Vorrücken der Zeit');
-                }
+                console.error('Ilaris Alternative Actor Sheet | Error advancing time for all actors:', error);
+                ui.notifications.error('Fehler beim Vorrücken der Zeit');
             }
         },
     };

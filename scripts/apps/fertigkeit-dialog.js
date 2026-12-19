@@ -1,165 +1,216 @@
-import { evaluate_roll_with_crit, postRollToChat } from '../../../../systems/Ilaris/scripts/dice/wuerfel_misc.js';
-import { formatDiceFormula } from '../../../../systems/Ilaris/scripts/core/utilities.js';
 import { consumeInventoryItem } from '../utilities.js';
-import { normalizeMessageMode } from './fertigkeit-dialog-logic.js';
+import {
+    claimPostedRoll,
+    CONTEXT_LABELS,
+    DEFAULT_DIFFICULTY,
+    getDifficulty,
+    getSelectedSituationIds,
+    resolveSkillAction,
+    SKILL_ACTION_KEYS,
+    shouldGatherMaterial,
+} from './fertigkeit-dialog-logic.js';
+import { getNativeSkillSituations, getSkillActionMapping } from './skill-action-settings.js';
 
-const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
-
-const CONTEXT_LABELS = {
-    none: 'nichts',
-    gatherMaterials: 'Material sammeln',
-    craftItem: 'Gegenstand herstellen',
-    buyItem: 'Gegenstand einkaufen',
-};
-
-const DEFAULT_DIFFICULTY = 16;
+const { DialogV2 } = foundry.applications.api;
+const TEMPLATE = 'modules/ilaris-alternative-actor-sheet/templates/apps/fertigkeit-dialog.hbs';
+const THEME_CLASS = 'iaas-fertigkeit-dialog';
 const DEFAULT_USED_ITEM_ID = 'none';
 const MATERIAL_ITEM_NAME_PATTERN = /(zutat|material)/i;
+const contexts = new WeakMap();
 
-const CONTEXT_DIFFICULTY_CONFIG = {
-    none: { active: false },
-    gatherMaterials: { active: true, fixed: true, value: DEFAULT_DIFFICULTY },
-    craftItem: { active: true, fixed: false, value: DEFAULT_DIFFICULTY },
-    buyItem: { active: true, fixed: false, value: DEFAULT_DIFFICULTY },
-};
+export async function attachFertigkeitContext(dialog) {
+    if (contexts.has(dialog)) return;
+    const context = new FertigkeitContext(dialog);
+    contexts.set(dialog, context);
+    try {
+        await context.mount();
+        if (context.nativeSituations && typeof dialog._updateSituationVisibility === 'function') {
+            const updateVisibility = dialog._updateSituationVisibility.bind(dialog);
+            dialog._updateSituationVisibility = () => {
+                updateVisibility();
+                context.syncDifficulty();
+            };
+        }
+        const execute = dialog._executeRoll.bind(dialog);
+        // Ilaris reads success_val after awaiting Schips updates. Keep the target stable for that roll.
+        dialog._executeRoll = async () => {
+            if (context.rolling) return;
+            context.syncDifficulty();
+            if (context.actionConflict) {
+                ui.notifications.warn('Wähle für diese Probe nur eine zugeordnete Fertigkeitsaktion.');
+                return;
+            }
+            context.rollSnapshot = context.snapshot();
+            context.rolling = true;
+            try {
+                await execute();
+            } finally {
+                context.rolling = false;
+                context.rollSnapshot = null;
+                context.syncDifficulty();
+            }
+        };
+    } catch (error) {
+        contexts.delete(dialog);
+        reportContextError(error);
+    }
+}
 
-export class IlarisAlternativeFertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) {
-    static DEFAULT_OPTIONS = {
-        classes: ['iaas-fertigkeit-dialog'],
-        position: { width: 900, height: 'auto' },
-        window: {
-            title: 'Fertigkeitsprobe',
-            resizable: true,
-        },
-        actions: {
-            previewClick: IlarisAlternativeFertigkeitDialog.#onPreviewClick,
-        },
-    };
+export function registerFertigkeitContextHooks() {
+    Hooks.on('renderFertigkeitDialog', (dialog, element, _context, options) => {
+        if (options?.parts?.length && !options.parts.includes('settings')) return;
+        const context = contexts.get(dialog);
+        if (context) void context.mount(element).catch(reportContextError);
+    });
+    Hooks.on('Ilaris.preSkillRoll', (dialog, payload) => contexts.get(dialog)?.capture(payload));
+    Hooks.on('Ilaris.postSkillRoll', (dialog, payload) => {
+        const context = contexts.get(dialog);
+        if (context) void context.applyResult(payload).catch(reportContextError);
+    });
+}
 
-    static PARTS = {
-        form: {
-            template: 'modules/ilaris-alternative-actor-sheet/templates/apps/fertigkeit-dialog.hbs',
-        },
-    };
+function reportContextError(error) {
+    console.error('Ilaris Alternative Actor Sheet | Fertigkeitsprobe', error);
+    ui.notifications.error('Die Zusatzaktion der Fertigkeitsprobe konnte nicht verarbeitet werden.');
+}
 
-    constructor(actor, options = {}) {
-        super(options);
-
-        const probeType = options.probeType || 'fertigkeit';
-        const title = IlarisAlternativeFertigkeitDialog._getDialogTitle(probeType, options);
-
-        this.options.window.title = title;
-
-        this.actor = actor;
-        this.probeType = probeType;
-        this.fertigkeitKey = options.fertigkeitKey || null;
-        this.fertigkeitName = options.fertigkeitName || '';
-        this.pw = options.pw || 0;
-        this.talentList = options.talentList || {};
-        this.speaker = ChatMessage.getSpeaker({ actor: this.actor });
-        this.dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+class FertigkeitContext {
+    constructor(dialog) {
+        this.dialog = dialog;
+        this.actor = dialog.actor;
+        this.dialogId = dialog.dialogId;
         this.usageContext = 'none';
         this.difficultyValue = DEFAULT_DIFFICULTY;
         this.usedItemId = DEFAULT_USED_ITEM_ID;
+        this.pending = new WeakMap();
+        this.processedIds = new Set();
+        this.inventoryWork = Promise.resolve();
+        this.rolling = false;
+        this.nativeSituations = false;
+        this.actionConflict = false;
     }
 
-    static #onPreviewClick(event) {
-        event.preventDefault();
-        this._executeRoll();
-    }
+    async mount(element = this.dialog.element) {
+        const anchor = element?.querySelector(`#rollMode-${this.dialogId}`);
+        const column = anchor?.closest('.left-column');
+        if (!column) throw new Error('Ilaris skill dialog settings were not found.');
+        element.classList.add(THEME_CLASS);
+        if (column.querySelector('[data-iaas-skill-context]')) return;
 
-    static _getDialogTitle(probeType, options) {
-        switch (probeType) {
-            case 'attribut':
-                return `Attributsprobe: ${options.fertigkeitName || 'Attribut'}`;
-            case 'freieFertigkeit':
-                return `Freie Fertigkeitsprobe: ${options.fertigkeitName || 'Freie Fertigkeit'}`;
-            case 'fertigkeit':
-            default:
-                return `Fertigkeitsprobe: ${options.fertigkeitName || 'Fertigkeit'}`;
-        }
-    }
-
-    async _prepareContext(options) {
-        const context = await super._prepareContext(options);
-        const hasSchips = this.actor.system.schips.schips_stern > 0;
-        const difficulty = this._getDifficultyState(this.usageContext, this.difficultyValue);
-        const usedItems = this._getUsedItemOptions();
-
-        return {
-            ...context,
-            actor: this.actor,
-            probeType: this.probeType,
-            fertigkeitKey: this.fertigkeitKey,
-            fertigkeitName: this.fertigkeitName,
-            pw: this.pw,
-            talentList: this.talentList,
-            hasTalents: Object.keys(this.talentList).length > 0,
-            choices_xd20: CONFIG.ILARIS.xd20_choice,
-            checked_xd20: '1',
-            choices_schips: CONFIG.ILARIS.schips_choice,
-            checked_schips: '0',
-            hasSchips,
-            rollModes: Object.entries(CONFIG.ChatMessage.modes).map(([id, { label }]) => ({ id, label })),
-            defaultRollMode: normalizeMessageMode(game.settings.get('core', 'rollMode'), CONFIG.ChatMessage.modes),
+        this.nativeSituations = Boolean(
+            getNativeSkillSituations() && typeof this.dialog._updateSituationVisibility === 'function'
+        );
+        const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, {
             dialogId: this.dialogId,
-            usageContexts: [
-                { value: 'none', label: CONTEXT_LABELS.none },
-                { value: 'gatherMaterials', label: CONTEXT_LABELS.gatherMaterials },
-                { value: 'craftItem', label: CONTEXT_LABELS.craftItem },
-                { value: 'buyItem', label: CONTEXT_LABELS.buyItem },
-            ],
-            defaultUsageContext: this.usageContext,
-            usedItems,
-            defaultUsedItemId: this.usedItemId,
-            difficulty,
+            nativeSituations: this.nativeSituations,
+            usageContexts: CONTEXT_LABELS,
+            usedItems: Object.fromEntries(this._getUsedItemOptions().map(item => [item.value, item.label])),
+        });
+        if (!element.contains(column) || column.querySelector('[data-iaas-skill-context]')) return;
+        column.insertAdjacentHTML('beforeend', html);
+        const panel = column.querySelector('[data-iaas-skill-context]');
+        const usage = panel.querySelector('[data-usage-context]');
+        const item = panel.querySelector('[data-used-item]');
+        const value = panel.querySelector('[data-difficulty]');
+        if (usage) usage.value = this.usageContext;
+        item.value = this.usedItemId;
+        if (!item.value) {
+            this.usedItemId = DEFAULT_USED_ITEM_ID;
+            item.value = DEFAULT_USED_ITEM_ID;
+        }
+
+        this.syncDifficulty();
+
+        if (this.nativeSituations) {
+            column.addEventListener('change', event => {
+                if (event.target.matches('[data-skill-situation]')) this.syncDifficulty();
+            });
+            column.addEventListener('click', event => {
+                if (event.target.closest('[data-clear-situation-group]')) this.syncDifficulty();
+            });
+        }
+        usage?.addEventListener('change', () => {
+            this.setUsageContext(usage.value);
+            this.syncDifficulty();
+            anchor.dispatchEvent(new Event('input'));
+        });
+        value.addEventListener('input', () => {
+            this.difficultyValue = value.value;
+            this.syncDifficulty();
+            anchor.dispatchEvent(new Event('input'));
+        });
+        item.addEventListener('change', () => {
+            this.usedItemId = item.value;
+        });
+    }
+
+    setUsageContext(key) {
+        if (key !== this.usageContext) this.difficultyValue = DEFAULT_DIFFICULTY;
+        this.usageContext = key;
+    }
+
+    syncDifficulty() {
+        const element = this.dialog.element;
+        if (this.nativeSituations && element) {
+            const situations = getNativeSkillSituations() ?? [];
+            const mapping = getSkillActionMapping();
+            const mappedIds = new Set(SKILL_ACTION_KEYS.map(key => mapping[key]));
+            for (const row of element.querySelectorAll('[data-skill-situation-row]')) {
+                if (mappedIds.has(row.dataset.skillSituationRow)) row.hidden = false;
+            }
+            if (this.rolling) return;
+            const selectedIds = getSelectedSituationIds(element);
+            this.dialog.situations = selectedIds;
+            const action = resolveSkillAction(mapping, situations, selectedIds);
+            this.setUsageContext(action.key);
+            this.actionConflict = action.conflict;
+        }
+        if (this.rolling) return;
+        const difficulty = getDifficulty(this.usageContext, this.difficultyValue);
+        this.dialog.success_val = difficulty.effectiveValue;
+        const input = element?.querySelector('[data-iaas-skill-context] [data-difficulty]');
+        if (!input) return;
+        input.closest('label').hidden = !difficulty.active;
+        input.readOnly = difficulty.fixed;
+        const displayValue = String(difficulty.fixed ? difficulty.effectiveValue : this.difficultyValue);
+        if (input.value !== displayValue) input.value = displayValue;
+        element.querySelector('[data-iaas-skill-action-conflict]').hidden = !this.actionConflict;
+    }
+
+    snapshot() {
+        return {
+            usageContext: { key: this.usageContext, label: CONTEXT_LABELS[this.usageContext] },
+            usedItem: this._getSelectedUsedItemData(),
+            difficulty: getDifficulty(this.usageContext, this.difficultyValue),
         };
     }
 
-    async _onRender(context, options) {
-        await super._onRender(context, options);
+    capture(payload) {
+        if (payload.modifiers && this.rollSnapshot) this.pending.set(payload.modifiers, this.rollSnapshot);
+    }
 
-        const html = this.element;
-        this._modifierElement = html.querySelector('#modifier-summary');
-
-        const inputs = html.querySelectorAll('input, select');
-        inputs.forEach(input => {
-            input.addEventListener('change', () => this._handleInputChange());
-            input.addEventListener('input', () => this._handleInputChange());
+    async applyResult(payload) {
+        const snapshot = this.pending.get(payload.modifiers);
+        if (!snapshot || !claimPostedRoll(payload, this.processedIds)) return;
+        this.pending.delete(payload.modifiers);
+        const { usageContext, usedItem, difficulty } = snapshot;
+        Hooks.callAll('ilaris-alternative-actor-sheet.fertigkeitDialogRolled', {
+            actor: this.actor,
+            probeType: payload.probeType,
+            fertigkeitKey: payload.fertigkeitKey,
+            fertigkeitName: payload.fertigkeitName,
+            usageContext,
+            usedItem,
+            difficulty: difficulty.active
+                ? { active: true, fixed: difficulty.fixed, value: difficulty.effectiveValue }
+                : null,
+            formula: payload.formula,
+            rollMode: payload.messageMode,
         });
-
-        setTimeout(() => this._updateModifierDisplay(), 100);
-    }
-
-    _handleInputChange() {
-        if (this._updateTimeout) {
-            clearTimeout(this._updateTimeout);
-        }
-        this._updateTimeout = setTimeout(() => {
-            this._syncStateFromForm();
-            this._syncDifficultyField();
-            this._updateModifierDisplay();
-        }, 150);
-    }
-
-    _syncStateFromForm() {
-        const html = this.element;
-
-        if (!html) {
-            return;
-        }
-
-        const nextUsageContext = html.querySelector(`#usage-context-${this.dialogId}`)?.value || 'none';
-        const nextUsedItemId = html.querySelector(`#used-item-${this.dialogId}`)?.value || DEFAULT_USED_ITEM_ID;
-        const difficultyInputValue = html.querySelector(`#difficulty-${this.dialogId}`)?.value;
-        const difficultyState = this._getDifficultyState(nextUsageContext, difficultyInputValue);
-
-        this.usageContext = nextUsageContext;
-        this.usedItemId = nextUsedItemId;
-
-        if (difficultyState.active && !difficultyState.fixed) {
-            this.difficultyValue = difficultyState.inputValue;
-        }
+        const consume = this.inventoryWork.then(() => this._consumeSelectedUsedItem(usedItem));
+        this.inventoryWork = consume.catch(() => {});
+        await consume;
+        await this._handleMaterialGatheringSuccess(payload.rollResult, usageContext);
     }
 
     _getUsedItemOptions() {
@@ -185,7 +236,7 @@ export class IlarisAlternativeFertigkeitDialog extends HandlebarsApplicationMixi
             return null;
         }
 
-        const select = this.element?.querySelector(`#used-item-${this.dialogId}`);
+        const select = this.dialog.element?.querySelector(`#used-item-${this.dialogId}`);
         const selectedOption = select?.selectedOptions?.[0] || null;
         const actorItem = this.actor.items.get(selectedItemId) || null;
         const selectedLabel = selectedOption?.textContent?.trim() || actorItem?.name || 'Unbekannter Gegenstand';
@@ -221,255 +272,6 @@ export class IlarisAlternativeFertigkeitDialog extends HandlebarsApplicationMixi
         }
 
         return result;
-    }
-
-    _getDifficultyState(usageContextKey = 'none', rawDifficultyValue = this.difficultyValue) {
-        const config = CONTEXT_DIFFICULTY_CONFIG[usageContextKey] || CONTEXT_DIFFICULTY_CONFIG.none;
-
-        if (!config.active) {
-            return {
-                active: false,
-                fixed: false,
-                inputValue: DEFAULT_DIFFICULTY,
-                displayValue: '',
-                effectiveValue: null,
-            };
-        }
-
-        if (config.fixed) {
-            return {
-                active: true,
-                fixed: true,
-                inputValue: config.value,
-                displayValue: String(config.value),
-                effectiveValue: config.value,
-            };
-        }
-
-        const parsedDifficulty = Number.parseInt(rawDifficultyValue, 10);
-        const difficultyValue = Number.isFinite(parsedDifficulty) ? parsedDifficulty : DEFAULT_DIFFICULTY;
-
-        return {
-            active: true,
-            fixed: false,
-            inputValue: difficultyValue,
-            displayValue: String(difficultyValue),
-            effectiveValue: difficultyValue,
-        };
-    }
-
-    _syncDifficultyField() {
-        const html = this.element;
-
-        if (!html) {
-            return;
-        }
-
-        const difficultyState = this._getDifficultyState(this.usageContext, this.difficultyValue);
-        const row = html.querySelector('[data-difficulty-row]');
-        const editableInput = html.querySelector(`#difficulty-${this.dialogId}`);
-        const fixedInput = html.querySelector(`#difficulty-fixed-${this.dialogId}`);
-
-        row?.classList.toggle('is-hidden', !difficultyState.active);
-
-        if (editableInput) {
-            editableInput.classList.toggle('is-hidden', !difficultyState.active || difficultyState.fixed);
-            editableInput.disabled = !difficultyState.active || difficultyState.fixed;
-            editableInput.value = String(difficultyState.inputValue);
-        }
-
-        if (fixedInput) {
-            fixedInput.classList.toggle('is-hidden', !difficultyState.active || !difficultyState.fixed);
-            fixedInput.value = difficultyState.displayValue;
-        }
-    }
-
-    _getUsageContextData() {
-        const contextChoice = this.usageContext || 'none';
-
-        return {
-            key: contextChoice,
-            label: CONTEXT_LABELS[contextChoice] || CONTEXT_LABELS.none,
-        };
-    }
-
-    _updateModifierDisplay() {
-        if (!this._modifierElement) {
-            return;
-        }
-
-        const {
-            diceFormula,
-            totalMod,
-            modLines,
-            finalPW,
-            effectivePW,
-            label,
-            noTalentSelected,
-            usesTalent,
-            difficultyState,
-        } = this._calculateModifiers();
-        const formattedDice = formatDiceFormula(diceFormula);
-        const finalFormula = finalPW >= 0 ? `${formattedDice}+${finalPW}` : `${formattedDice}${finalPW}`;
-
-        let summary = '<div class="all-summaries">';
-        summary += '<div class="modifier-summary probe-summary clickable-summary" data-action="previewClick">';
-        summary += `<div class="flex_space-between_center"><h4 style="width:100%">Probe ${label}: ${finalFormula}</h4><i class="custom-icon-without-hover"></i></div>`;
-        summary += '<div class="modifier-list">';
-
-        const pwLabel = usesTalent ? 'Basis PW(T)' : 'Basis PW';
-        summary += `<div class="modifier-item base-value">${pwLabel}: <span>${effectivePW}</span></div>`;
-
-        const globalermod = this.actor.system.abgeleitete.globalermod || 0;
-        if (globalermod !== 0) {
-            const color = globalermod > 0 ? 'positive' : 'negative';
-            const sign = globalermod > 0 ? '+' : '';
-            summary += `<div class="modifier-item ${color}">Status (Wunden/Furcht): <span>${sign}${globalermod}</span></div>`;
-        }
-
-        modLines.forEach(line => {
-            if (line.value !== 0) {
-                const color = line.value > 0 ? 'positive' : 'negative';
-                const sign = line.value > 0 ? '+' : '';
-                summary += `<div class="modifier-item ${color}">${line.label}: <span>${sign}${line.value}</span></div>`;
-            }
-        });
-
-        summary += '<hr>';
-
-        if (difficultyState.active) {
-            const difficultyLabel = difficultyState.fixed ? 'Schwierigkeit (fest)' : 'Schwierigkeit';
-            summary += `<div class="modifier-item difficulty-value"><strong>${difficultyLabel}: ${difficultyState.effectiveValue}</strong></div>`;
-        }
-
-        if (totalMod !== 0) {
-            const totalColor = totalMod > 0 ? 'positive' : 'negative';
-            const totalSign = totalMod > 0 ? '+' : '';
-            summary += `<div class="modifier-item total ${totalColor}"><strong>Addierte Modifikatoren: ${totalSign}${totalMod}</strong></div>`;
-        }
-
-        summary += '</div></div></div>';
-
-        const talentWarning = this.element.querySelector('.talent-warning');
-        if (talentWarning) {
-            if (noTalentSelected) {
-                talentWarning.style.display = '';
-            } else {
-                talentWarning.style.display = 'none';
-            }
-        }
-
-        this._modifierElement.innerHTML = summary;
-    }
-
-    _calculateModifiers() {
-        this._syncStateFromForm();
-
-        const html = this.element;
-        const globalermod = this.actor.system.abgeleitete.globalermod || 0;
-        const modLines = [];
-        const hasTalents = Object.keys(this.talentList).length > 0;
-
-        const xd20Choice = Number(html.querySelector(`input[name="xd20-${this.dialogId}"]:checked`)?.value) || 0;
-        const diceCount = xd20Choice === 0 ? 1 : 3;
-
-        let selectedSchipsChoice =
-            Number(html.querySelector(`input[name="schips-${this.dialogId}"]:checked`)?.value) || 0;
-        const availableSchips = this.actor.system?.schips?.schips_stern || 0;
-        let schipsText = '';
-        let schipsApplied = false;
-
-        if (selectedSchipsChoice !== 0 && availableSchips === 0) {
-            schipsText = 'Keine Schips';
-            selectedSchipsChoice = 0;
-        } else if (selectedSchipsChoice === 1 && availableSchips > 0) {
-            schipsText = 'Schips ohne Eigenheit';
-            schipsApplied = true;
-        } else if (selectedSchipsChoice === 2 && availableSchips > 0) {
-            schipsText = 'Schips mit Eigenheit';
-            schipsApplied = true;
-        }
-
-        const diceFormula = this._getDiceFormula(diceCount, selectedSchipsChoice);
-
-        let hoheQualitaet = Number(html.querySelector(`#hohequalitaet-${this.dialogId}`)?.value) || 0;
-        if (hoheQualitaet !== 0) {
-            modLines.push({ label: 'Hohe Qualität', value: hoheQualitaet * -4 });
-        }
-
-        const modifikator = Number(html.querySelector(`#modifikator-${this.dialogId}`)?.value) || 0;
-        if (modifikator !== 0) {
-            modLines.push({ label: 'Modifikator', value: modifikator });
-        }
-
-        let effectivePW = this.pw;
-        let label = this.fertigkeitName;
-        let noTalentSelected = false;
-        let usesTalent = false;
-
-        if (this.probeType === 'fertigkeit' && this.fertigkeitKey) {
-            const talentChoice = Number(html.querySelector(`#talent-${this.dialogId}`)?.value);
-            if (talentChoice === -2) {
-                effectivePW = this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pw || this.pw;
-                noTalentSelected = hasTalents;
-            } else if (talentChoice === -1) {
-                effectivePW = this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pwt || this.pw;
-                label = `${this.fertigkeitName} (Talent)`;
-                usesTalent = true;
-            } else if (talentChoice >= 0 && this.talentList[talentChoice]) {
-                effectivePW = this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pwt || this.pw;
-                label = `${this.fertigkeitName} (${this.talentList[talentChoice]})`;
-                usesTalent = true;
-            }
-        }
-
-        const usageContext = this._getUsageContextData();
-        const usedItem = this._getSelectedUsedItemData();
-        const difficultyState = this._getDifficultyState(usageContext.key, this.difficultyValue);
-
-        const hoheQualitaetMod = hoheQualitaet * -4;
-        const totalMod = globalermod + hoheQualitaetMod + modifikator;
-        const finalPW = effectivePW + totalMod;
-
-        return {
-            diceFormula,
-            totalMod,
-            modLines,
-            finalPW,
-            effectivePW,
-            label,
-            noTalentSelected,
-            usesTalent,
-            globalermod,
-            hoheQualitaet,
-            hoheQualitaetMod,
-            modifikator,
-            schipsChoice: selectedSchipsChoice,
-            schipsApplied,
-            schipsText,
-            usageContext,
-            usedItem,
-            difficultyState,
-        };
-    }
-
-    _getDiceFormula(diceCount, schipsChoice) {
-        let baseDice = diceCount;
-        let dropLow = diceCount === 1 ? 0 : 1;
-        let dropHigh = diceCount === 1 ? 0 : 1;
-
-        if (schipsChoice === 1) {
-            baseDice += 1;
-            dropLow += 1;
-        } else if (schipsChoice === 2) {
-            baseDice += 2;
-            dropLow += 2;
-        }
-
-        if (dropLow === 0 && dropHigh === 0) {
-            return `${baseDice}d20`;
-        }
-        return `${baseDice}d20dl${dropLow}dh${dropHigh}`;
     }
 
     _isWorldItemPack(pack) {
@@ -543,29 +345,16 @@ export class IlarisAlternativeFertigkeitDialog extends HandlebarsApplicationMixi
             return null;
         }
 
-        const options = candidates
-            .map(candidate => {
-                const name = foundry.utils.escapeHTML(candidate.name);
-                const sourceLabel = foundry.utils.escapeHTML(candidate.sourceLabel);
-                return `<option value="${candidate.id}">${name} (${sourceLabel})</option>`;
-            })
-            .join('');
-
+        const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, {
+            materialSelection: true,
+            dialogId: this.dialogId,
+            materials: Object.fromEntries(
+                candidates.map(candidate => [candidate.id, `${candidate.name} (${candidate.sourceLabel})`])
+            ),
+        });
         const result = await DialogV2.wait({
             window: { title: 'Gegenstand wählen' },
-            content: `
-                <div class="iaas-fertigkeit-dialog iaas-material-selection-dialog">
-                    <div class="iaas-material-selection-panel">
-                        <label for="material-selection-${this.dialogId}">Gefundener Gegenstand:</label>
-                        <select id="material-selection-${this.dialogId}" name="selectedMaterial">
-                            ${options}
-                        </select>
-                        <p class="iaas-material-selection-hint">
-                            Es werden nur Welt-Items und Welt-Kompendium-Items vom Typ Gegenstand mit "Zutat" oder "Material" im Namen angeboten.
-                        </p>
-                    </div>
-                </div>
-            `,
+            content,
             buttons: [
                 {
                     action: 'confirm',
@@ -619,7 +408,7 @@ export class IlarisAlternativeFertigkeitDialog extends HandlebarsApplicationMixi
     }
 
     async _handleMaterialGatheringSuccess(rollResult, usageContext) {
-        if (usageContext.key !== 'gatherMaterials' || !rollResult?.success || rollResult.fumble) {
+        if (!shouldGatherMaterial(usageContext.key, rollResult)) {
             return;
         }
 
@@ -642,86 +431,5 @@ export class IlarisAlternativeFertigkeitDialog extends HandlebarsApplicationMixi
         }
 
         createdItem.sheet?.render(true);
-    }
-
-    async _executeRoll() {
-        const html = this.element;
-        const {
-            diceFormula,
-            effectivePW,
-            label,
-            globalermod,
-            hoheQualitaet,
-            hoheQualitaetMod,
-            modifikator,
-            schipsApplied,
-            schipsText,
-            usageContext,
-            usedItem,
-            difficultyState,
-        } = this._calculateModifiers();
-
-        let text = '';
-        if (usageContext.key !== 'none') {
-            text = text.concat(`Aktion: ${usageContext.label}\n`);
-        }
-        if (difficultyState.active) {
-            const difficultySuffix = difficultyState.fixed ? ' (fest)' : '';
-            text = text.concat(`Schwierigkeit: ${difficultyState.effectiveValue}${difficultySuffix}\n`);
-        }
-        if (usedItem) {
-            const usedItemText = usedItem.available ? usedItem.name : `${usedItem.name} (nicht mehr verf\u00fcgbar)`;
-            text = text.concat(`Benutzter Gegenstand: ${usedItemText}\n`);
-        }
-        if (schipsText) {
-            text = text.concat(`${schipsText}\n`);
-        }
-        if (hoheQualitaet !== 0) {
-            text = text.concat(`Hohe Qualität: ${hoheQualitaet}\n`);
-        }
-        if (modifikator !== 0) {
-            text = text.concat(`Modifikator: ${modifikator}\n`);
-        }
-
-        const selectedRollMode = html.querySelector(`#rollMode-${this.dialogId}`)?.value;
-        const rollmode = normalizeMessageMode(
-            selectedRollMode || game.settings.get('core', 'rollMode'),
-            CONFIG.ChatMessage.modes
-        );
-        const formula = `${diceFormula} + ${effectivePW} + ${globalermod} + ${hoheQualitaetMod} + ${modifikator}`;
-
-        if (schipsApplied && this.actor.system.schips.schips_stern > 0) {
-            await this.actor.update({
-                'system.schips.schips_stern': this.actor.system.schips.schips_stern - 1,
-            });
-        }
-
-        Hooks.callAll('ilaris-alternative-actor-sheet.fertigkeitDialogRolled', {
-            actor: this.actor,
-            probeType: this.probeType,
-            fertigkeitKey: this.fertigkeitKey,
-            fertigkeitName: this.fertigkeitName,
-            usageContext,
-            usedItem,
-            difficulty: difficultyState.active
-                ? {
-                      active: true,
-                      fixed: difficultyState.fixed,
-                      value: difficultyState.effectiveValue,
-                  }
-                : null,
-            formula,
-            rollMode: rollmode,
-        });
-
-        const rollResult = difficultyState.active
-            ? await evaluate_roll_with_crit(formula, label, text, difficultyState.effectiveValue, 1, true)
-            : await evaluate_roll_with_crit(formula, label, text);
-
-        await postRollToChat(rollResult, this.speaker, rollmode);
-
-        await this._consumeSelectedUsedItem(usedItem);
-
-        await this._handleMaterialGatheringSuccess(rollResult, usageContext);
     }
 }

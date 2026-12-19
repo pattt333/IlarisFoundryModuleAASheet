@@ -15,10 +15,17 @@
 import { HeldenSheet } from '../../../../systems/Ilaris/scripts/actors/sheets/held.js';
 import { AccordionManager } from '../components/accordion-manager.js';
 import { FavoritesManager } from '../components/favorites-manager.js';
-import { IlarisAlternativeFertigkeitDialog } from '../apps/fertigkeit-dialog.js';
+import { openSkillDialog } from '../../../../systems/Ilaris/scripts/skills/skills-api.js';
+import {
+    buildAssociatedTalentOptions,
+    buildFertigkeitProbeDialogOptions,
+    getOwnedSkillTalents,
+} from '../../../../systems/Ilaris/scripts/dice/skill-dialog-options.js';
+import { attachFertigkeitContext } from '../apps/fertigkeit-dialog.js';
 import { IlarisAlternativeItemApplyDialog } from '../apps/item-apply-dialog.js';
 import { IlarisWeaponBuilderDialog } from '../apps/weapon-builder-dialog.js';
-import { advanceEffectTime, consumeInventoryItem } from '../utilities.js';
+import { advanceEffectTime, consumeInventoryItem, notifyEffectTimeAdvance } from '../utilities.js';
+import { changeEffectStack, getEffectActionTarget, prepareEffectCards } from '../components/effect-card-data.js';
 
 export class IlarisAlternativeActorSheet extends HeldenSheet {
     constructor(...args) {
@@ -39,6 +46,9 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
             rollable: IlarisAlternativeActorSheet.onRollable,
             openItemApplyDialog: IlarisAlternativeActorSheet.onOpenItemApplyDialog,
             itemCreate: IlarisAlternativeActorSheet.onItemCreate,
+            itemEdit: IlarisAlternativeActorSheet.onItemEdit,
+            itemDelete: IlarisAlternativeActorSheet.onItemDelete,
+            escapeEffect: IlarisAlternativeActorSheet.onEscapeEffect,
             itemQuantityChange: IlarisAlternativeActorSheet.onItemQuantityChange,
             hexagonEdit: IlarisAlternativeActorSheet.onHexagonEdit,
             energySettings: IlarisAlternativeActorSheet.onEnergySettings,
@@ -135,7 +145,7 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
             context.actor.aktionen = this.actor.items.filter(i => i.type === 'aktion');
 
             // Add canAdvanceTime flag for effect time-advance button
-            context.canAdvanceTime = this.actor.isOwner || game.user.isGM;
+            context.canAdvanceTime = this.isEditable && this.actor.isOwner;
 
             // Add ammunition status for ranged weapons (only for "held" actor type)
             if (
@@ -189,8 +199,18 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
             case 'kampf':
             case 'items':
             case 'biography':
+                context.tab = context.tabs[partId];
+                break;
             case 'effects':
                 context.tab = context.tabs[partId];
+                context.canCreateEffect = this.isEditable && this.actor.isOwner;
+                context.effects = prepareEffectCards(
+                    context.effects,
+                    this.actor.appliedEffects,
+                    this.actor,
+                    this.isEditable
+                );
+                this._prepareEffectsPartContext(context);
                 break;
             default:
         }
@@ -273,11 +293,10 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
                 const data = TextEditor.getDragEventData(event);
 
                 // Effect library drop: standalone ActiveEffect → add directly to actor
-                if (
-                    data.type === 'ActiveEffect'
-                ) {
+                if (data.type === 'ActiveEffect') {
+                    if (!this.isEditable || !this.actor.isOwner) return;
                     try {
-                        const effect = await fromUuid(data.uuid);
+                        const effect = await foundry.utils.fromUuid(data.uuid);
                         if (!effect) {
                             ui.notifications.warn('Effekt konnte nicht gefunden werden.');
                             return;
@@ -285,7 +304,7 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
                         const effectData = effect.toObject();
                         delete effectData._id;
                         effectData.origin = this.actor.uuid;
-                        await window.IlarisAlternativeActorSheet.addEffectWithStacking(this.actor, effectData);
+                        await window.IlarisAlternativeActorSheet.addEffectWithStacking(this.actor, effectData, effect);
                         ui.notifications.info(`${effect.name} wurde hinzugefügt.`);
                     } catch (error) {
                         console.error('Error transferring effects:', error);
@@ -320,7 +339,7 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
     /* -------------------------------------------- */
 
     /**
-     * Route fertigkeit dialog rolls from the module's skills tab to the module-owned dialog.
+     * Add the module context only to skill rolls from the module's skills tab.
      * Other roll types continue to use the system behavior.
      * @param {PointerEvent} event
      * @param {HTMLElement} target
@@ -329,8 +348,9 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
         const rolltype = target.dataset.rolltype;
         const rollscope = target.dataset.rollscope;
 
-        console.log('Rollable clicked with rolltype:', rolltype, 'and rollscope:', rollscope);
-        if (rolltype === 'fertigkeit_diag' && rollscope === 'module-skills-dialog') {
+        const probeType = target.dataset.probetype || 'fertigkeit';
+        const hasModuleContext = ['fertigkeit', 'freieFertigkeit', 'freie_fertigkeit'].includes(probeType);
+        if (rolltype === 'fertigkeit_diag' && rollscope === 'module-skills-dialog' && hasModuleContext) {
             event.preventDefault();
             await IlarisAlternativeActorSheet._openAlternativeFertigkeitDialog.call(this, target);
             return 0;
@@ -340,79 +360,39 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
     }
 
     /**
-     * Open the module-specific fertigkeit dialog.
+     * Open Ilaris' skill dialog and attach the module's action fields.
      * @param {HTMLElement} target
      * @private
      */
     static async _openAlternativeFertigkeitDialog(target) {
-        const probeType = target.dataset.probetype || 'fertigkeit';
+        const { probetype, fertigkeit, pw, situation } = target.dataset;
+        let options;
 
-        console.log('Opening alternative Fertigkeit dialog with probeType:', probeType);
-        if (probeType === 'attribut') {
-            const attributName = target.dataset.attribut;
-            const fertigkeitName = CONFIG.ILARIS.label[attributName];
-            const pw = this.actor.system.attribute[attributName].pw;
-
-            const dialog = new IlarisAlternativeFertigkeitDialog(this.actor, {
-                probeType: 'attribut',
-                fertigkeitKey: attributName,
-                fertigkeitName,
-                pw,
-            });
-            await dialog.render(true);
-            return;
-        }
-
-        if (probeType === 'freieFertigkeit' || probeType === 'freie_fertigkeit') {
-            const fertigkeitName = target.dataset.fertigkeit;
-            const stufe = Number(target.dataset.pw) || 0;
-            const pw = stufe * 8 - 2;
-
-            const dialog = new IlarisAlternativeFertigkeitDialog(this.actor, {
+        if (probetype === 'freieFertigkeit' || probetype === 'freie_fertigkeit') {
+            options = {
                 probeType: 'freieFertigkeit',
-                fertigkeitKey: null,
-                fertigkeitName,
-                pw,
-            });
-            await dialog.render(true);
-            return;
+                fertigkeitName: fertigkeit,
+                pw: (Number(pw) || 0) * 8 - 2,
+            };
+        } else {
+            const skill = this.actor.items.get(fertigkeit);
+            if (skill?.type !== 'fertigkeit') {
+                ui.notifications.warn('Fertigkeit konnte nicht gefunden werden.');
+                return;
+            }
+
+            const { options: talentOptions } = await buildAssociatedTalentOptions(
+                skill.name,
+                getOwnedSkillTalents(this.actor, skill)
+            );
+            options = {
+                ...buildFertigkeitProbeDialogOptions(skill.id, skill, situation),
+                talentOptions,
+            };
         }
 
-        if (probeType === 'simple') {
-            const fertigkeitName = target.dataset.fertigkeit;
-            const pw = Number(target.dataset.pw) || 0;
-
-            const dialog = new IlarisAlternativeFertigkeitDialog(this.actor, {
-                probeType: 'simple',
-                fertigkeitKey: null,
-                fertigkeitName,
-                pw,
-            });
-            await dialog.render(true);
-            return;
-        }
-
-        const fertigkeitKey = target.dataset.fertigkeit;
-        const fertigkeitData = this.actor.profan.fertigkeiten[fertigkeitKey];
-        if (!fertigkeitData) {
-            ui.notifications.warn('Fertigkeit konnte nicht gefunden werden.');
-            return;
-        }
-
-        const talentList = {};
-        const talente = fertigkeitData.system.talente || [];
-        for (const [index, talent] of talente.entries()) {
-            talentList[index] = talent.name;
-        }
-
-        const dialog = new IlarisAlternativeFertigkeitDialog(this.actor, {
-            probeType: 'fertigkeit',
-            fertigkeitKey,
-            fertigkeitName: fertigkeitData.name,
-            pw: fertigkeitData.system.pw,
-            talentList,
-        });
-        await dialog.render(true);
+        const dialog = await openSkillDialog(this.actor, options);
+        if (dialog) await attachFertigkeitContext(dialog);
     }
 
     /**
@@ -802,46 +782,40 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
     static async onEffectStackIncrease(event, target) {
         event.preventDefault();
         event.stopPropagation();
-
-        const effectId = target.dataset.effectId;
-        const effect = this.actor.effects.get(effectId);
-
-        if (!effect) {
-            ui.notifications.error('Effect nicht gefunden');
-            return;
-        }
-
-        await window.IlarisAlternativeActorSheet.increaseEffectStack(effect);
+        const effect = this.actor.effects.get(target.dataset.effectId);
+        const count = await changeEffectStack(this.actor, effect, 1, this.isEditable);
+        if (count !== false) ui.notifications.info(`${effect.name}: ${count} Stapel`);
     }
 
-    /**
-     * Handle click on stack decrease button
-     * @param {PointerEvent} event
-     * @param {HTMLElement} target
-     */
     static async onEffectStackDecrease(event, target) {
         event.preventDefault();
         event.stopPropagation();
+        const effect = this.actor.effects.get(target.dataset.effectId);
+        const count = await changeEffectStack(this.actor, effect, -1, this.isEditable);
+        if (count !== false) ui.notifications.info(`${effect.name}: ${count} Stapel`);
+    }
 
-        const effectId = target.dataset.effectId;
-        const effect = this.actor.effects.get(effectId);
-
-        if (!effect) {
-            ui.notifications.error('Effect nicht gefunden');
+    static onItemEdit(event, target) {
+        if (
+            target.dataset.itemclass === 'effect' &&
+            !getEffectActionTarget(this.actor, target.dataset.itemid, this.isEditable, 'edit')
+        )
             return;
-        }
+        return super.onItemEdit.call(this, event, target);
+    }
 
-        const currentStacks = effect.changes.length;
-
-        if (currentStacks <= 1) {
-            await effect.delete();
-            ui.notifications.info(`${effect.name} entfernt (0 Stacks)`);
+    static onItemDelete(event, target) {
+        if (
+            target.dataset.itemclass === 'effect' &&
+            !getEffectActionTarget(this.actor, target.dataset.itemid, this.isEditable, 'delete')
+        )
             return;
-        }
+        return super.onItemDelete.call(this, event, target);
+    }
 
-        const updatedChanges = effect.changes.slice(0, -1);
-        await effect.update({ changes: updatedChanges });
-        ui.notifications.info(`${effect.name} Stack reduziert auf ${updatedChanges.length}`);
+    static onEscapeEffect(event, target) {
+        if (!getEffectActionTarget(this.actor, target.dataset.itemid, this.isEditable, 'escape')) return;
+        return super.onEscapeEffect.call(this, event, target);
     }
 
     /**
@@ -849,18 +823,11 @@ export class IlarisAlternativeActorSheet extends HeldenSheet {
      * @param {PointerEvent} event
      * @param {HTMLElement} target
      */
-    static async onEffectAdvanceTime(event, target) {
+    static async onEffectAdvanceTime(event) {
         event.preventDefault();
 
         try {
-            const effectsReduced = await advanceEffectTime(this.actor);
-
-            if (effectsReduced === 0) {
-                ui.notifications.info('Keine temporären Effekte vorhanden');
-                return;
-            }
-
-            ui.notifications.info('Temporäre Effekte wurden um 1 Zeiteinheit reduziert');
+            notifyEffectTimeAdvance(await advanceEffectTime(this.actor, this.isEditable));
         } catch (error) {
             console.error('IlarisAlternativeActorSheet | Error advancing effect time:', error);
             ui.notifications.error('Fehler beim Vorrücken der Effekt-Zeit');

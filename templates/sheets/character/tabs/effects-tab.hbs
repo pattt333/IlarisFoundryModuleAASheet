@@ -6,21 +6,49 @@
             <div class="items-header">
                 <h3>Aktive Effekte</h3>
                 <div class="item-controls">
+                    {{#if canCreateEffect}}
+                    <button type="button" data-action="itemCreate" data-itemclass="effect">
+                        <i class="fas fa-plus" aria-hidden="true"></i> Neuer Effekt
+                    </button>
+                    {{/if}}
                     {{#if canAdvanceTime}}
-                    <a class="item-control effect-advance-time" data-action="effectAdvanceTime" title="Zeit vorrücken"><i class="fas fa-stopwatch"></i> Zeit vorrücken</a>
+                    <a class="item-control effect-advance-time" data-action="effectAdvanceTime" title="Eine Effektrunde außerhalb des Kampfes vorrücken"><i class="fas fa-stopwatch"></i> Zeit vorrücken</a>
                     {{/if}}
                     <a class="item-control effect-library-open" data-action="openEffectLibrary" title="Öffne Effekt Bibliothek" data-pack="ilaris-alternative-actor-sheet.effect-library"><i class="fas fa-book"></i> Effekt Bibliothek</a>
                 </div>
             </div>
+            <div class="iaas-effects-filter" role="group" aria-label="Effekte filtern">
+                <div class="iaas-effects-segments" role="group" aria-label="Nach Wirkungsdauer filtern">
+                    <button type="button" data-action="effectsFilterStatus" data-status="all" aria-pressed="{{eq effectsFilter.status 'all'}}">Alle ({{effectsCounts.all}})</button>
+                    <button type="button" data-action="effectsFilterStatus" data-status="temporary" aria-pressed="{{eq effectsFilter.status 'temporary'}}">Temporär ({{effectsCounts.temporary}})</button>
+                    <button type="button" data-action="effectsFilterStatus" data-status="permanent" aria-pressed="{{eq effectsFilter.status 'permanent'}}">Dauerhaft ({{effectsCounts.permanent}})</button>
+                </div>
+                <label>Herkunft
+                    <select data-effects-filter="origin">
+                        <option value="">Alle</option>
+                        {{#each effectsOrigins as |origin|}}
+                        <option value="{{origin}}" {{#if (eq ../effectsFilter.origin origin)}}selected{{/if}}>{{origin}}</option>
+                        {{/each}}
+                    </select>
+                </label>
+                <label>Suche
+                    <input type="search" data-effects-filter="query" value="{{effectsFilter.query}}" placeholder="Effekt suchen …">
+                </label>
+                <button type="button" data-action="effectsFilterReset" {{#unless effectsFilterActive}}disabled{{/unless}}>Filter zurücksetzen</button>
+                <span role="status">Zeigt {{effectsRows.length}} von {{effectsCounts.all}}</span>
+            </div>
             <div class="effects-grid">
-                {{#each actor.appliedEffects as |effect|}}
+                {{#each effectsRows as |effect|}}
                 {{> "modules/ilaris-alternative-actor-sheet/templates/components/effect-card.hbs" 
                     effect=effect
                 }}
                 {{else}}
                 <div class="effects-empty">
-                    <p>Keine aktiven Effekte</p>
-                    <small>Füge Effekte hinzu, um sie hier zu sehen.</small>
+                    {{#if effectsCounts.all}}
+                    <p>Keine Effekte für diese Filter gefunden.</p>
+                    {{else}}
+                    <p>Keine aktiven Effekte.</p>
+                    {{/if}}
                 </div>
                 {{/each}}
             </div>

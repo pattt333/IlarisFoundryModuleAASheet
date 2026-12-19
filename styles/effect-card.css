@@ -1,216 +1,85 @@
-/* Effect Card Component Styles */
+.ilaris.sheet.actor.alternative .effects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: 0.5rem;
+    padding: 0.25rem;
+}
 
 .ilaris.sheet.actor.alternative .effect-card {
-    position: relative;
-    display: inline-flex;
+    display: flex;
     flex-direction: column;
     align-items: center;
-    width: 80px;
-    height: 100px;
-    margin: 4px;
-    padding: 4px;
-    border: 1px solid var(--color-text-inverse);
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.5rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--color-border-default);
     border-radius: 4px;
-    background: var(--color-surface-subtle);
-    transition: all 0.2s ease;
-    cursor: help;
-}
-
-.ilaris.sheet.actor.alternative .effect-card:hover {
-    border-color: var(--color-accent-primary);
-    box-shadow: 0 0 8px var(--color-accent-primary-overlay-strong);
-    transform: translateY(-2px);
-}
-
-/* Control Buttons */
-.ilaris.sheet.actor.alternative .effect-control {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    background: var(--overlay-black-60);
-    border-radius: 3px;
-    color: var(--color-white);
-    font-size: 10px;
-    opacity: 0;
-    transition: opacity 0.2s ease;
-    z-index: 2;
-    cursor: pointer;
-}
-
-.ilaris.sheet.actor.alternative .effect-card:hover .effect-control {
-    opacity: 1;
-}
-
-.ilaris.sheet.actor.alternative .effect-control:hover {
-    background: var(--overlay-black-80);
-}
-
-.ilaris.sheet.actor.alternative .effect-edit {
-    top: 2px;
-    left: 2px;
-}
-
-.ilaris.sheet.actor.alternative .effect-delete {
-    top: 2px;
-    right: 2px;
-    color: var(--color-danger-bright);
-}
-
-.ilaris.sheet.actor.alternative .effect-delete:hover {
-    color: var(--color-danger-bright-hover);
-}
-
-/* Effect Icon */
-.ilaris.sheet.actor.alternative .effect-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    margin-top: 8px;
-    flex-shrink: 0;
-    padding: 2px;
+    color: var(--color-text-primary);
+    background: var(--color-surface-panel-muted);
 }
 
 .ilaris.sheet.actor.alternative .effect-icon img {
-    width: 100%;
-    height: 100%;
+    width: 40px;
+    height: 40px;
     object-fit: contain;
-    border: 0px;
+    border: 0;
     filter: var(--filter-primary);
 }
 
-/* Effect Name */
-.ilaris.sheet.actor.alternative .effect-name {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding: 2px;
-    text-align: center;
+.ilaris.sheet.actor.alternative .iaas-effect-origin,
+.ilaris.sheet.actor.alternative .iaas-effect-detail {
+    color: var(--color-text-secondary);
+    font-size: 0.8em;
 }
 
-.ilaris.sheet.actor.alternative .effect-name span {
-    font-size: 10px;
-    line-height: 1.2;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    word-break: break-word;
-    color: var(--color-text-primary);
-}
-
-/* Effect Duration */
-.ilaris.sheet.actor.alternative .effect-duration {
-    position: absolute;
-    bottom: 2px;
-    right: 4px;
-    font-size: 9px;
-    color: var(--color-white);
-    background: var(--overlay-black-70);
-    padding: 2px 4px;
-    border-radius: 2px;
-    line-height: 1;
-}
-
-.ilaris.sheet.actor.alternative .effect-duration i {
-    font-size: 10px;
-}
-
-/* Effects Grid Layout */
-.ilaris.sheet.actor.alternative .effects-grid {
+.ilaris.sheet.actor.alternative :is(.iaas-effect-metadata, .iaas-effect-actions, .iaas-effects-segments) {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-}
-
-/* Empty state */
-.ilaris.sheet.actor.alternative .effects-empty {
-    text-align: center;
-    padding: 2rem;
-    color: var(--color-text-muted);
-    width: 100%;
-}
-
-.ilaris.sheet.actor.alternative .effects-empty small {
-    display: block;
-    margin-top: 0.5rem;
-    font-size: 0.9em;
-}
-
-/* Stack Badge (bottom-left corner) */
-.ilaris.sheet.actor.alternative .effect-stack-badge {
-    position: absolute;
-    bottom: 2px;
-    left: 4px;
-    font-size: 10px;
-    font-weight: bold;
-    color: var(--color-text-on-accent);
-    background: var(--color-accent-primary);
-    padding: 2px 6px;
-    border-radius: 3px;
-    line-height: 1;
-    z-index: 2;
-}
-
-/* Stack Controls (hover overlay) */
-.ilaris.sheet.actor.alternative .effect-stack-controls {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    gap: 8px;
-    opacity: 0;
-    transition: opacity 0.2s ease;
-    z-index: 3;
-}
-
-.ilaris.sheet.actor.alternative .effect-card:hover .effect-stack-controls {
-    opacity: 1;
-}
-
-.ilaris.sheet.actor.alternative .effect-stack-button {
-    display: flex;
-    align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    background: var(--color-accent-primary-overlay-intense);
-    color: var(--color-text-on-accent);
-    border-radius: 50%;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px var(--overlay-black-20);
+    gap: 0.25rem;
 }
 
-.ilaris.sheet.actor.alternative .effect-stack-button:hover {
-    background: var(--color-accent-primary-hover);
-    transform: scale(1.1);
+.ilaris.sheet.actor.alternative .iaas-effect-metadata span {
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px;
+    background: var(--color-surface-panel-strong);
+    font-size: 0.8em;
 }
 
-.ilaris.sheet.actor.alternative .effect-stack-button.disabled {
-    background: var(--overlay-slate-muted-80);
-    cursor: not-allowed;
-    pointer-events: none;
+.ilaris.sheet.actor.alternative .iaas-effect-actions {
+    margin-top: auto;
 }
 
-.ilaris.sheet.actor.alternative .effect-stack-button i {
-    font-size: 14px;
+.ilaris.sheet.actor.alternative .iaas-effect-actions button {
+    min-width: 1.6rem;
+    padding: 0.1rem 0.25rem;
 }
 
-/* Decrease button (minus) - red color */
-.ilaris.sheet.actor.alternative .effect-stack-decrease {
-    background: var(--color-danger-soft);
+.ilaris.sheet.actor.alternative .iaas-effects-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    background: var(--color-surface-panel-muted);
 }
 
-.ilaris.sheet.actor.alternative .effect-stack-decrease:hover {
-    background: var(--color-danger);
+.ilaris.sheet.actor.alternative .iaas-effects-filter label {
+    display: grid;
+    min-width: 0;
+    gap: 0.2rem;
+}
+
+.ilaris.sheet.actor.alternative .iaas-effects-segments button[aria-pressed='true'] {
+    border-color: var(--color-accent-primary);
+    background: var(--color-accent-primary-overlay-medium);
+}
+
+.ilaris.sheet.actor.alternative .effects-empty {
+    grid-column: 1 / -1;
+    padding: 1rem;
+    text-align: center;
+    color: var(--color-text-secondary);
 }

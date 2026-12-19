@@ -9,7 +9,19 @@
 // Weapon Management
 // ==========================================
 
-import { IlarisActiveEffect } from '../../../../systems/Ilaris/scripts/effects/active-effect.js'
+import { IlarisActiveEffect } from '../../../../systems/Ilaris/scripts/effects/active-effect.js';
+import {
+    getConditionSources,
+    applyConditionSourceCompletion,
+    announceConditionSourceCompletion,
+} from '../../../../systems/Ilaris/scripts/effects/status-conditions.js';
+import {
+    createEffectTimeAdvance,
+    emptyEffectTimeResult,
+    getSceneEffectActors,
+    mayAdvanceEffectTime,
+} from './components/effect-time-advance.js';
+import { changeEffectStack, findCompatibleStack, getStackDefinition } from './components/effect-card-data.js';
 /**
  * Check if a weapon is a throwable weapon (Wurfwaffen skill)
  * @param {Item} item - The item to check
@@ -189,51 +201,33 @@ export async function createThrowableWeaponPile(actor, weapon, token) {
  * @returns {Promise<void>}
  */
 export async function increaseEffectStack(effect) {
-    const currentStacks = effect.changes.length;
-    const originalValue = effect.system?.ilarisTiming?.originalValue || 3;
-
-    // Maximum check (5 stacks max)
-    if (currentStacks >= 5) {
-        ui.notifications.warn(`${effect.name} hat bereits maximale Stacks (5). Nur Duration aufgefrischt.`);
-        await effect.update({ 'system.ilarisTiming.remaining': originalValue });
-        return;
-    }
-
-    // Copy the first change as template
-    const changeTemplate = foundry.utils.deepClone(effect.changes[0]);
-
-    // Add new change to the array
-    const updatedChanges = [...effect.changes, changeTemplate];
-
-    // Update effect with new changes and refresh ilaris duration
-    await effect.update({
-        changes: updatedChanges,
-        'system.ilarisTiming.durationType': 'ownerTurns',
-        'system.ilarisTiming.remaining': originalValue,
-        'system.ilarisTiming.originalValue': originalValue,
-    });
-
-    ui.notifications.info(`${effect.name} Stack erhöht auf ${updatedChanges.length}`);
+    if (effect?.parent?.documentName !== 'Actor') return false;
+    const atLimit = (effect.system?.changes ?? effect.changes)?.length === 5;
+    const count = await changeEffectStack(effect.parent, effect, 1, true);
+    if (count === false) return false;
+    if (atLimit) ui.notifications.warn(`${effect.name} hat bereits fünf Stapel. Die Dauer wurde aufgefrischt.`);
+    else ui.notifications.info(`${effect.name}: ${count} Stapel`);
+    return count;
 }
 
-/**
- * Add an effect to an actor with automatic stacking for effects with "Stack" in the name
- * @param {Actor} actor - The actor to add the effect to
- * @param {Object} effectData - The effect data to add
- * @returns {Promise<void>}
- */
-export async function addEffectWithStacking(actor, effectData) {
-    if (effectData.name && effectData.name.includes('Stack')) {
-        // Check if a stack effect with the same name already exists
-        const existingStack = actor.effects.find(e => e.name === effectData.name);
-
-        if (existingStack) {
-            // Effect exists - increase stack instead of creating new
-            await increaseEffectStack(existingStack);
-            return;
-        }
+export async function addEffectWithStacking(actor, effectData, sourceEffect) {
+    if (!actor.isOwner) return;
+    const source = sourceEffect ?? effectData;
+    const definition = getStackDefinition(source);
+    if (definition) {
+        const existing = findCompatibleStack(actor, definition);
+        if (existing && (await increaseEffectStack(existing)) !== false) return;
+        effectData = {
+            ...effectData,
+            flags: {
+                ...effectData.flags,
+                'ilaris-alternative-actor-sheet': {
+                    ...effectData.flags?.['ilaris-alternative-actor-sheet'],
+                    stackDefinition: definition.key,
+                },
+            },
+        };
     }
-    // Create new effect (non-stack or first stack)
     await actor.createEmbeddedDocuments('ActiveEffect', [effectData]);
 }
 
@@ -357,7 +351,7 @@ export async function applyBleedingEffect(actor) {
         delete effectData._id;
         effectData.origin = actor.uuid;
 
-        await addEffectWithStacking(actor, effectData);
+        await addEffectWithStacking(actor, effectData, blutungEffect);
     } catch (error) {
         console.error('Ilaris Alternative Actor Sheet | Error applying bleeding effect:', error);
         ui.notifications.warn('Blutung-Effekt konnte nicht angewendet werden. Bitte manuell hinzufügen.');
@@ -502,81 +496,106 @@ export async function handleFumble(rollResult, actor, weapon, ammunitionType, is
 // Effect Time Management
 // ==========================================
 
-/**
- * Advance effect time for a single actor by decrementing temporary effect durations
- * @param {Actor} actor - The actor whose effects should be advanced
- * @returns {Promise<number>} - Number of effects that were updated
- */
-export async function advanceEffectTime(actor) {
-    // Filter Ilaris-timed effects that still have remaining duration
-    const ilarisEffects = actor.effects.filter(
-        e => e.system?.ilarisTiming?.durationType === 'ownerTurns' && e.system.ilarisTiming.remaining > 0,
-    );
+const EFFECT_TIME_QUERY = 'ilaris-alternative-actor-sheet.advanceEffectTime';
 
-    if (ilarisEffects.length === 0) {
-        return 0;
-    }
-
-
-    const updates = [];
-    const deletions = [];
-
-    for (const effect of ilarisEffects) {
-        const newRemaining = effect.system.ilarisTiming.remaining - 1;
-
-        // Apply DOT damage at end of owner's turn (after flagging)
-        if (effect.hasDotChanges) {
-            for (const change of effect.dotChanges) {
-                await IlarisActiveEffect.applyDotDamage(actor, change, effect)
-            }
-        }
-
-        if (newRemaining <= 0) {
-            deletions.push(effect.id);
-        } else {
-            updates.push({ _id: effect.id, 'system.ilarisTiming.remaining': newRemaining });
-        }
-    }
-
-    if (updates.length) await actor.updateEmbeddedDocuments('ActiveEffect', updates);
-    for (const id of deletions) await actor.deleteEmbeddedDocuments('ActiveEffect', [id]);
-
-    return ilarisEffects.length;
+function getEffectTimeWriter(actor) {
+    return game.users.activeGM ?? game.users.getDesignatedUser(user => mayAdvanceEffectTime(actor, user));
 }
 
-/**
- * Advance effect time for all token actors on the active scene
- * @returns {Promise<Object>} - Statistics about the operation {actorsProcessed, effectsReduced}
- */
-export async function advanceEffectTimeForAllActors() {
-    // Check if there's an active scene
-    if (!canvas.scene) {
-        throw new Error('No active scene');
-    }
+const runEffectTime = createEffectTimeAdvance({
+    canWrite: (actor, writer) => getEffectTimeWriter(actor)?.id === writer.id,
+    getCombats: () => game.combats,
+    getConditionSources,
+    applyDotDamage: (actor, change, effect) => IlarisActiveEffect.applyDotDamage(actor, change, effect),
+    applyConditionSourceCompletion,
+    announceConditionSourceCompletion,
+});
 
-    let totalActorsProcessed = 0;
-    let totalEffectsReduced = 0;
-
-    // Get all tokens on the current scene
-    const tokens = canvas.scene.tokens;
-
-    for (const tokenDoc of tokens) {
-        const actor = tokenDoc.actor;
-        if (!actor) continue;
-
-        // Use shared logic to advance time for this actor
-        const effectsReduced = await advanceEffectTime(actor);
-
-        if (effectsReduced > 0) {
-            totalActorsProcessed++;
-            totalEffectsReduced += effectsReduced;
+export function registerEffectTimeAdvanceQuery() {
+    CONFIG.queries[EFFECT_TIME_QUERY] = async ({ actorUuid, tokenUuid } = {}, { user } = {}) => {
+        if (!user?.active || typeof actorUuid !== 'string') {
+            return emptyEffectTimeResult(null, 'Keine Berechtigung für diese Effektrunde.');
         }
-    }
-
-    return {
-        actorsProcessed: totalActorsProcessed,
-        effectsReduced: totalEffectsReduced,
+        const document = await foundry.utils.fromUuid(typeof tokenUuid === 'string' ? tokenUuid : actorUuid);
+        const actor = document?.documentName === 'Token' ? document.actor : document;
+        if (actor?.uuid !== actorUuid || !mayAdvanceEffectTime(actor, user)) {
+            return emptyEffectTimeResult(null, 'Keine Berechtigung für diese Effektrunde.');
+        }
+        return runEffectTime(actor, user, game.user);
     };
+}
+
+export async function advanceEffectTime(actor, editable) {
+    if (!editable || !mayAdvanceEffectTime(actor, game.user)) {
+        return [emptyEffectTimeResult(actor, 'Keine Berechtigung für diese Effektrunde.')];
+    }
+    const writer = getEffectTimeWriter(actor);
+    if (!writer) return [emptyEffectTimeResult(actor, 'Kein zuständiger Schreibclient verfügbar.')];
+    if (writer.id === game.user.id) return [await runEffectTime(actor, game.user, writer)];
+    try {
+        return [
+            await writer.query(
+                EFFECT_TIME_QUERY,
+                { actorUuid: actor.uuid, ...(actor.isToken && { tokenUuid: actor.token.uuid }) },
+                { timeout: 30000 }
+            ),
+        ];
+    } catch (error) {
+        console.error('Ilaris Alternative Actor Sheet | Effektrunde:', error);
+        return [
+            {
+                ...emptyEffectTimeResult(actor),
+                error: 'Keine bestätigte Rückmeldung. Bitte den Actor prüfen, bevor du erneut vorrückst.',
+            },
+        ];
+    }
+}
+
+let sceneAdvanceRunning = false;
+
+export async function advanceEffectTimeForAllActors() {
+    if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) {
+        return [emptyEffectTimeResult(null, 'Nur die aktive Spielleitung kann die ganze Szene vorrücken.')];
+    }
+    const scene = game.scenes.viewed;
+    if (!scene) return [emptyEffectTimeResult(null, 'Keine Szene geöffnet.')];
+    if (sceneAdvanceRunning) return [emptyEffectTimeResult(null, 'Eine Effektrunde für die Szene läuft bereits.')];
+    sceneAdvanceRunning = true;
+    try {
+        const results = [];
+        for (const actor of getSceneEffectActors(scene.tokens)) {
+            results.push(await runEffectTime(actor, game.user, game.user));
+        }
+        return results;
+    } finally {
+        sceneAdvanceRunning = false;
+    }
+}
+
+export function notifyEffectTimeAdvance(results, { scene = false } = {}) {
+    const changed = results.reduce((sum, result) => sum + result.effectsChanged, 0);
+    const consequences = results.reduce((sum, result) => sum + result.consequences, 0);
+    const affected = results.filter(result => result.effectsChanged || result.consequences).length;
+    const withActor = (actorName, reason) => (actorName ? `${actorName}: ${reason}` : reason);
+    const errors = results.filter(result => result.error).map(result => withActor(result.actorName, result.error));
+    const issues = [
+        ...errors,
+        ...results.flatMap(({ actorName, skipped, blocked }) =>
+            [blocked, ...skipped].filter(Boolean).map(reason => withActor(actorName, reason))
+        ),
+    ];
+    const failed = errors.length > 0;
+    const summary =
+        changed || consequences
+            ? `Effektrunde: ${changed} Effekte geändert${scene ? ` (${affected} Actors)` : ''}; ${consequences} Folgeaktionen abgeschlossen.`
+            : failed
+              ? 'Keine Änderungen bestätigt.'
+              : 'Keine Effekte fortgeschaltet.';
+    const level = failed ? 'error' : issues.length ? 'warn' : 'info';
+    const details = issues.length
+        ? ` ${issues.slice(0, 5).join(' · ')}${issues.length > 5 ? ` · ${issues.length - 5} weitere Hinweise` : ''}`
+        : '';
+    ui.notifications[level](foundry.utils.escapeHTML(summary + details));
 }
 
 // ==========================================

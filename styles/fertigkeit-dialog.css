@@ -1,176 +1,113 @@
-.iaas-fertigkeit-dialog {
-    --iaas-color-white: #fff;
-    --iaas-color-header: #3c4658;
-    --iaas-color-surface: #f8f8f8;
-    --iaas-color-panel: #f7fafc;
-    --iaas-color-border: #ccd4df;
-    --iaas-color-border-strong: #697384;
-    --iaas-color-text: #2d3748;
-    --iaas-color-text-soft: #718096;
-    --iaas-color-accent: #4299e1;
-    --iaas-color-accent-strong: #2b6cb0;
-    --iaas-color-warning: #b8860b;
-    --iaas-color-error: #cc5252;
-    --iaas-color-shadow: rgba(0, 0, 0, 0.2);
+.iaas-fertigkeit-dialog.ilaris.combat-dialog {
+    max-inline-size: calc(100vw - 1rem);
+    background: var(--color-surface-header);
 }
 
-body.theme-dark .iaas-fertigkeit-dialog {
-    --iaas-color-white: #fff;
-    --iaas-color-header: #141d1b;
-    --iaas-color-surface: #191c1b;
-    --iaas-color-panel: #1b1e1d;
-    --iaas-color-border: #3f4946;
-    --iaas-color-border-strong: #6f7976;
-    --iaas-color-text: #eff1ef;
-    --iaas-color-text-soft: #a9acaa;
-    --iaas-color-accent: #007a75;
-    --iaas-color-accent-strong: #36a8a2;
-    --iaas-color-warning: #f0cf75;
-    --iaas-color-error: #cc5252;
-    --iaas-color-shadow: rgba(0, 0, 0, 0.48);
+.iaas-fertigkeit-dialog.ilaris.combat-dialog .window-header {
+    background: var(--color-surface-header);
+    color: var(--color-white);
 }
 
-.iaas-fertigkeit-dialog {
-    background: var(--iaas-color-header);
+.iaas-fertigkeit-dialog.ilaris.combat-dialog .window-header :is(.window-title, button) {
+    color: inherit;
 }
 
-.iaas-fertigkeit-dialog .window-content {
-    background: var(--iaas-color-surface);
-    color: var(--iaas-color-text);
-    padding: 0.75rem;
-}
-
-.iaas-fertigkeit-dialog .iaas-fertigkeit-dialog-form {
-    display: flex;
-    gap: 1rem;
-}
-
-.iaas-fertigkeit-dialog .left-column,
-.iaas-fertigkeit-dialog .right-column {
-    background: var(--iaas-color-panel);
-    border: 1px solid var(--iaas-color-border);
-    border-radius: 6px;
-    padding: 0.75rem;
-    box-shadow: 0 2px 8px var(--iaas-color-shadow);
-}
-
-.iaas-fertigkeit-dialog .left-column {
-    flex: 1;
-}
-
-.iaas-fertigkeit-dialog .right-column {
-    width: 48%;
-}
-
-.iaas-fertigkeit-dialog label,
-.iaas-fertigkeit-dialog .modifier-item,
-.iaas-fertigkeit-dialog .right-column > .flex_center_center {
-    color: var(--iaas-color-text);
-}
-
-.iaas-fertigkeit-dialog .warning,
-.iaas-fertigkeit-dialog .talent-warning {
-    color: var(--iaas-color-warning);
-}
-
-.iaas-fertigkeit-dialog input,
-.iaas-fertigkeit-dialog select {
-    background: var(--iaas-color-surface);
-    border: 1px solid var(--iaas-color-border);
-    color: var(--iaas-color-text);
-}
-
-.iaas-fertigkeit-dialog .dialog-select-row {
+.iaas-fertigkeit-dialog.ilaris.combat-dialog .window-content {
     align-items: flex-start;
-}
-
-.iaas-fertigkeit-dialog .dialog-select {
-    width: min(100%, 16.25rem);
-    min-width: 0;
-}
-
-.iaas-fertigkeit-dialog .is-hidden {
-    display: none;
-}
-
-.iaas-fertigkeit-dialog .readonly-difficulty {
-    opacity: 1;
-    cursor: default;
-}
-
-.iaas-fertigkeit-dialog .modifier-item.difficulty-value {
-    color: var(--iaas-color-text);
-}
-
-.iaas-fertigkeit-dialog input:focus,
-.iaas-fertigkeit-dialog select:focus {
-    outline: 1px solid var(--iaas-color-accent);
-    border-color: var(--iaas-color-accent-strong);
-}
-
-.iaas-fertigkeit-dialog input[type=radio] {
-    accent-color: var(--iaas-color-accent);
-}
-
-.iaas-fertigkeit-dialog .modifier-summary.probe-summary {
-    background: transparent;
-    border-color: var(--iaas-color-border-strong);
-}
-
-.iaas-fertigkeit-dialog .modifier-item.positive span,
-.iaas-fertigkeit-dialog .modifier-item.total.positive {
-    color: var(--iaas-color-accent-strong);
-}
-
-.iaas-fertigkeit-dialog .modifier-item.negative span,
-.iaas-fertigkeit-dialog .modifier-item.total.negative {
-    color: var(--iaas-color-error);
-}
-
-.iaas-fertigkeit-dialog .modifier-summary h4 {
-    margin: 0 0 12px 0;
-    padding-bottom: 8px;
-    color: var(--iaas-color-accent-strong);
-    font-weight: bold;
-}
-
-.iaas-material-selection-dialog {
-    padding: 0.25rem;
-    color: var(--iaas-color-text);
-}
-
-.iaas-material-selection-dialog .iaas-material-selection-panel {
-    background: var(--iaas-color-panel);
-    border: 1px solid var(--iaas-color-border);
-    border-radius: 6px;
+    gap: 1rem;
     padding: 0.75rem;
-    box-shadow: 0 2px 8px var(--iaas-color-shadow);
+    overflow: auto;
+    background: var(--color-surface-base);
+    color: var(--color-text-primary);
 }
 
-.iaas-material-selection-dialog label {
-    display: block;
-    margin-bottom: 0.35rem;
-    color: var(--iaas-color-text);
+.iaas-fertigkeit-dialog.ilaris.combat-dialog :is([data-application-part='settings'], [data-application-part='summaries']) {
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border-default);
+    border-radius: 6px;
+    background: var(--color-surface-panel-muted);
+    box-shadow: 0 2px 8px var(--overlay-black-20);
 }
 
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-application-part='summaries'] {
+    flex: 0 1 46%;
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-application-part='settings'] :is(select, input[type='number']) {
+    background: var(--color-surface-panel);
+    border: 1px solid var(--color-border-default);
+    color: var(--color-text-primary);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-application-part='settings'] option {
+    background: var(--color-surface-panel);
+    color: var(--color-text-primary);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog :is(input, select, button.modifier-summary):focus-visible {
+    outline: 2px solid var(--color-accent-primary);
+    outline-offset: 2px;
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog input[type='radio'] {
+    accent-color: var(--color-accent-primary);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog :is(.warning, .talent-warning) {
+    color: var(--color-warning-dark);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-skill-situation-detail] {
+    color: var(--color-text-secondary);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-application-part='summaries'] button.modifier-summary.probe-summary {
+    background: var(--color-surface-panel);
+    border-color: var(--color-border-default);
+    color: var(--color-text-primary);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-application-part='summaries'] button.modifier-summary.probe-summary:hover {
+    background: var(--color-surface-panel-strong);
+    border-color: var(--color-accent-primary);
+}
+
+.iaas-fertigkeit-dialog.ilaris.combat-dialog [data-application-part='summaries'] :is(.summary-heading, .summary-divider) {
+    color: var(--color-text-strong);
+    border-color: var(--color-border-default);
+}
+
+.iaas-fertigkeit-dialog .iaas-skill-context {
+    display: grid;
+    gap: 0.5rem;
+    margin-block-start: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border-default);
+    border-radius: 6px;
+    background: var(--color-surface-panel-strong);
+}
+
+.iaas-fertigkeit-dialog .iaas-skill-context-row:not([hidden]),
+.iaas-material-selection-dialog {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.iaas-skill-context :is(input, select),
 .iaas-material-selection-dialog select {
-    width: 100%;
-    min-height: 2.25rem;
+    inline-size: 100%;
+    min-inline-size: 0;
 }
 
-.iaas-material-selection-dialog .iaas-material-selection-hint {
-    margin: 0.6rem 0 0;
-    color: var(--iaas-color-text-soft);
-    font-size: 0.9rem;
-    line-height: 1.4;
-}
-
-@media (max-width: 900px) {
-    .iaas-fertigkeit-dialog .iaas-fertigkeit-dialog-form {
+@media (max-width: 720px) {
+    .iaas-fertigkeit-dialog.ilaris.combat-dialog .window-content {
         flex-direction: column;
+        align-items: stretch;
     }
 
-    .iaas-fertigkeit-dialog .right-column {
-        width: 100%;
+    .iaas-fertigkeit-dialog.ilaris.combat-dialog :is([data-application-part='settings'], [data-application-part='summaries']) {
+        flex: none;
+        overflow: visible;
     }
 }

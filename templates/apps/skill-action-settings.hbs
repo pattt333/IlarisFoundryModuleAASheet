@@ -1,0 +1,18 @@
+<div>
+    {{#if supported}}
+    <p>Lege die gewünschten Situationen zuerst in den Ilaris-Welteinstellungen an. Eine gemeinsame exklusive Gruppe erlaubt jeweils eine Aktion pro Probe.</p>
+    {{#each rows}}
+    <div class="form-group">
+        <label for="iaas-skill-action-{{key}}">{{label}}</label>
+        <div class="form-fields">
+            <select id="iaas-skill-action-{{key}}" name="{{key}}">
+                {{selectOptions choices selected=selected blank="Keine Zuordnung"}}
+            </select>
+        </div>
+    </div>
+    {{/each}}
+    <button type="submit"><i class="fas fa-save"></i> Speichern</button>
+    {{else}}
+    <p>Diese Ilaris-Version unterstützt keine konfigurierbaren Situationen. Der Fertigkeitsdialog behält das Aktions-Dropdown.</p>
+    {{/if}}
+</div>

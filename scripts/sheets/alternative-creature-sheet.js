@@ -20,7 +20,9 @@
  * - Vanilla DOM instead of jQuery selectors in actions
  */
 import { KreaturSheet } from '../../../../systems/Ilaris/scripts/actors/sheets/kreatur.js';
-import { advanceEffectTime } from '../utilities.js';
+import { advanceEffectTime, notifyEffectTimeAdvance } from '../utilities.js';
+import { changeEffectStack, getEffectActionTarget, prepareEffectCards } from '../components/effect-card-data.js';
+import { prepareEffectRows } from '../../../../systems/Ilaris/scripts/actors/sheets/effect-row-utils.js';
 
 export class IlarisAlternativeCreatureSheet extends KreaturSheet {
     constructor(...args) {
@@ -37,6 +39,9 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
         position: { width: 820, height: 900 },
         actions: {
             itemCreate: IlarisAlternativeCreatureSheet.onItemCreate,
+            itemEdit: IlarisAlternativeCreatureSheet.onItemEdit,
+            itemDelete: IlarisAlternativeCreatureSheet.onItemDelete,
+            escapeEffect: IlarisAlternativeCreatureSheet.onEscapeEffect,
             hexagonEdit: IlarisAlternativeCreatureSheet.onHexagonEdit,
             energySettings: IlarisAlternativeCreatureSheet.onEnergySettings,
             healthSettings: IlarisAlternativeCreatureSheet.onHealthSettings,
@@ -112,7 +117,7 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
             context.isCaster = this.actor.system.abgeleitete?.zauberer || this.actor.system.abgeleitete?.geweihter;
 
             // Add canAdvanceTime flag
-            context.canAdvanceTime = this.actor.isOwner;
+            context.canAdvanceTime = this.isEditable && this.actor.isOwner;
 
             return context;
         } catch (error) {
@@ -137,9 +142,19 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
     async _preparePartContext(partId, context) {
         switch (partId) {
             case 'allgemein':
-            case 'kampf':
                 context.tab = context.tabs[partId];
                 break;
+            case 'kampf': {
+                context.tab = context.tabs[partId];
+                const effects = this.actor.appliedEffects;
+                context.effectCards = prepareEffectCards(
+                    prepareEffectRows(effects),
+                    effects,
+                    this.actor,
+                    this.isEditable
+                );
+                break;
+            }
             default:
         }
 
@@ -167,9 +182,10 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
         // Effect library drop: standalone ActiveEffect → add directly to actor
         if (data.type === 'ActiveEffect') {
             event.preventDefault();
+            if (!this.isEditable || !this.actor.isOwner) return;
 
             try {
-                const effect = await fromUuid(data.uuid);
+                const effect = await foundry.utils.fromUuid(data.uuid);
 
                 if (!effect) {
                     ui.notifications.warn('Effekt konnte nicht gefunden werden.');
@@ -180,7 +196,7 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
                 delete effectData._id;
                 effectData.origin = this.actor.uuid;
 
-                await window.IlarisAlternativeActorSheet.addEffectWithStacking(this.actor, effectData);
+                await window.IlarisAlternativeActorSheet.addEffectWithStacking(this.actor, effectData, effect);
                 ui.notifications.info(`${effect.name} wurde hinzugefügt.`);
             } catch (error) {
                 console.error('Error transferring effects:', error);
@@ -467,46 +483,40 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
     static async onEffectStackIncrease(event, target) {
         event.preventDefault();
         event.stopPropagation();
-
-        const effectId = target.dataset.effectId;
-        const effect = this.actor.effects.get(effectId);
-
-        if (!effect) {
-            ui.notifications.error('Effect nicht gefunden');
-            return;
-        }
-
-        await window.IlarisAlternativeActorSheet.increaseEffectStack(effect);
+        const effect = this.actor.effects.get(target.dataset.effectId);
+        const count = await changeEffectStack(this.actor, effect, 1, this.isEditable);
+        if (count !== false) ui.notifications.info(`${effect.name}: ${count} Stapel`);
     }
 
-    /**
-     * Handle click on stack decrease button
-     * @param {PointerEvent} event
-     * @param {HTMLElement} target
-     */
     static async onEffectStackDecrease(event, target) {
         event.preventDefault();
         event.stopPropagation();
+        const effect = this.actor.effects.get(target.dataset.effectId);
+        const count = await changeEffectStack(this.actor, effect, -1, this.isEditable);
+        if (count !== false) ui.notifications.info(`${effect.name}: ${count} Stapel`);
+    }
 
-        const effectId = target.dataset.effectId;
-        const effect = this.actor.effects.get(effectId);
-
-        if (!effect) {
-            ui.notifications.error('Effect nicht gefunden');
+    static onItemEdit(event, target) {
+        if (
+            target.dataset.itemclass === 'effect' &&
+            !getEffectActionTarget(this.actor, target.dataset.itemid, this.isEditable, 'edit')
+        )
             return;
-        }
+        return super.onItemEdit.call(this, event, target);
+    }
 
-        const currentStacks = effect.changes.length;
-
-        if (currentStacks <= 1) {
-            await effect.delete();
-            ui.notifications.info(`${effect.name} entfernt (0 Stacks)`);
+    static onItemDelete(event, target) {
+        if (
+            target.dataset.itemclass === 'effect' &&
+            !getEffectActionTarget(this.actor, target.dataset.itemid, this.isEditable, 'delete')
+        )
             return;
-        }
+        return super.onItemDelete.call(this, event, target);
+    }
 
-        const updatedChanges = effect.changes.slice(0, -1);
-        await effect.update({ changes: updatedChanges });
-        ui.notifications.info(`${effect.name} Stack reduziert auf ${updatedChanges.length}`);
+    static onEscapeEffect(event, target) {
+        if (!getEffectActionTarget(this.actor, target.dataset.itemid, this.isEditable, 'escape')) return;
+        return super.onEscapeEffect.call(this, event, target);
     }
 
     /**
@@ -514,18 +524,11 @@ export class IlarisAlternativeCreatureSheet extends KreaturSheet {
      * @param {PointerEvent} event
      * @param {HTMLElement} target
      */
-    static async onEffectAdvanceTime(event, target) {
+    static async onEffectAdvanceTime(event) {
         event.preventDefault();
 
         try {
-            const effectsReduced = await advanceEffectTime(this.actor);
-
-            if (effectsReduced === 0) {
-                ui.notifications.info('Keine temporären Effekte vorhanden');
-                return;
-            }
-
-            ui.notifications.info('Temporäre Effekte wurden um 1 Zeiteinheit reduziert');
+            notifyEffectTimeAdvance(await advanceEffectTime(this.actor, this.isEditable));
         } catch (error) {
             console.error('IlarisAlternativeCreatureSheet | Error advancing effect time:', error);
             ui.notifications.error('Fehler beim Vorrücken der Effekt-Zeit');

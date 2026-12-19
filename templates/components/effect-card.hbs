@@ -1,59 +1,31 @@
-{{!-- Effect Card Component --}}
-<div class="effect-card" data-item-id="{{effect._id}}" {{#if effect.description}}data-tooltip="{{effect.description}}"{{/if}}>
-    {{!-- Edit button (left upper corner) --}}
-    {{#unless (eq effect.flags.ilaris.sourceType "vorteil")}}
-    <a class="effect-control item-edit effect-edit" data-action="itemEdit" data-itemclass="effect" data-itemid="{{effect._id}}" title="Effekt bearbeiten">
-        <i class="fas fa-edit"></i>
-    </a>
-    {{/unless}}
-    
-    {{!-- Delete button (right upper corner) --}}
-    {{#unless (eq effect.flags.ilaris.sourceType "vorteil")}}
-    <a class="effect-control item-delete effect-delete" data-action="itemDelete" data-itemclass="effect" data-itemid="{{effect._id}}" title="Effekt löschen">
-        <i class="fas fa-trash"></i>
-    </a>
-    {{/unless}}
-    
-    {{!-- Stack Controls (only for Stack-Effects) --}}
-    {{#if (stringIncludes effect.name "Stack")}}
-    <div class="effect-stack-controls">
-        <a class="effect-stack-button effect-stack-decrease" 
-           data-action="effectStackDecrease"
-           data-effect-id="{{effect._id}}" 
-           title="Stack reduzieren">
-            <i class="fas fa-minus"></i>
-        </a>
-        <a class="effect-stack-button effect-stack-increase {{#if (gte effect.changes.length 5)}}disabled{{/if}}" 
-           data-action="effectStackIncrease"
-           data-effect-id="{{effect._id}}" 
-           title="Stack erhöhen">
-            <i class="fas fa-plus"></i>
-        </a>
+<article class="effect-card" data-item-id="{{effect._id}}" {{#if effect.description}}data-tooltip="{{effect.description}}"{{/if}}>
+    <div class="effect-icon"><img src="{{effect.img}}" alt=""></div>
+    <div class="effect-name"><span>{{effect.name}}</span></div>
+    <span class="iaas-effect-origin">{{effect.sourceLabel}}</span>
+    {{#if effect.conditionSourcesLabel}}<span class="iaas-effect-detail">{{effect.conditionSourcesLabel}}</span>{{/if}}
+    {{#if effect.effectRuleLabel}}<span class="iaas-effect-detail">{{effect.effectRuleLabel}}</span>{{/if}}
+    <div class="iaas-effect-metadata">
+        {{#if effect.effectDurationLabel}}<span>{{effect.effectDurationLabel}}</span>{{/if}}
+        {{#if effect.isPermanent}}<span><i class="fas fa-infinity" aria-label="Unbegrenzte Dauer"></i></span>{{/if}}
+        {{#if effect.armedChargesLabel}}<span>{{effect.armedChargesLabel}}</span>{{/if}}
+        {{#if effect.stackCount}}<span>Stapel: {{effect.stackCount}}</span>{{/if}}
     </div>
-    {{/if}}
-    
-    {{!-- Effect Icon --}}
-    <div class="effect-icon">
-        <img src="{{effect.img}}" alt="{{effect.name}}" title="{{effect.name}}"/>
-    </div>
-    
-    {{!-- Effect Name --}}
-    <div class="effect-name">
-        <span>{{effect.name}}</span>
-    </div>
-    
-    {{!-- Stack Badge (bottom-left corner, only for Stack-Effects) --}}
-    {{#if (stringIncludes effect.name "Stack")}}
-    <div class="effect-stack-badge">×{{effect.changes.length}}</div>
-    {{/if}}
-    
-    {{!-- Duration (bottom right corner) --}}
-    <div class="effect-duration">
-        {{#if (eq effect.system.ilarisTiming.durationType "ownerTurns")}}
-            {{effect.system.ilarisTiming.remaining}}
-            <span class="duration-label">KR</span>
-        {{else}}
-            <i class="fas fa-infinity" title="Unbegrenzte Dauer"></i>
+    <div class="iaas-effect-actions">
+        {{#if effect.isAdvantage}}
+        <span title="Über den zugehörigen Vorteil verwalten"><i class="fas fa-lock" aria-label="Vorteilseffekt geschützt"></i></span>
+        {{/if}}
+        {{#if effect.canEdit}}
+        <button type="button" data-action="itemEdit" data-itemclass="effect" data-itemid="{{effect._id}}" title="Effekt bearbeiten" aria-label="Effekt bearbeiten"><i class="fas fa-edit"></i></button>
+        {{/if}}
+        {{#if effect.canDelete}}
+        <button type="button" data-action="itemDelete" data-itemclass="effect" data-itemid="{{effect._id}}" title="Effekt löschen" aria-label="Effekt löschen"><i class="fas fa-trash"></i></button>
+        {{/if}}
+        {{#if effect.canEscape}}
+        <button type="button" data-action="escapeEffect" data-itemid="{{effect._id}}" title="Befreiungsprobe" aria-label="Befreiungsprobe"><i class="fas fa-unlink"></i></button>
+        {{/if}}
+        {{#if effect.canStack}}
+        <button type="button" class="effect-stack-decrease" data-action="effectStackDecrease" data-effect-id="{{effect._id}}" aria-label="Stapel reduzieren" title="Stapel reduzieren"><i class="fas fa-minus"></i></button>
+        <button type="button" class="effect-stack-increase" data-action="effectStackIncrease" data-effect-id="{{effect._id}}" aria-label="Stapel erhöhen" title="Stapel erhöhen" {{#if effect.atStackLimit}}disabled{{/if}}><i class="fas fa-plus"></i></button>
         {{/if}}
     </div>
-</div>
+</article>
