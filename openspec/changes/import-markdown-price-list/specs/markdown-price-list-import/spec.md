@@ -16,6 +16,14 @@ Das Modul SHALL einer Spielleitung erlauben, eine lokale Markdown-Preisliste aus
 - **WHEN** die Liste Löhne oder Dienstleistungen enthält
 - **THEN** werden diese nicht automatisch als Gegenstände vorausgewählt
 
+#### Scenario: Alle Gegenstände auswählen
+- **WHEN** die Spielleitung die Gesamtauswahl für Gegenstände aktiviert
+- **THEN** werden alle unterstützten importierbaren Gegenstandszeilen über alle Tabellen markiert; Waffen, Rüstungen und nicht unterstützte Tabellen bleiben ausgeschlossen und der Import verlangt weiterhin eine Bestätigung
+
+#### Scenario: Alle Waffen auswählen
+- **WHEN** eine Waffenabgleich-Vorschau vorliegt und die Spielleitung die Gesamtauswahl für Waffen aktiviert
+- **THEN** werden nur eindeutig abgleichbare Waffen markiert und die Aktualisierung verlangt weiterhin eine separate Bestätigung
+
 ### Requirement: Preise und Angaben verlustfrei behandeln
 
 Der Import SHALL nur eindeutige feste Silbertalerpreise ohne einschränkenden Zusatz als gültigen numerischen `system.preis` setzen. Originaltext, Mengen und Einheiten SHALL erhalten bleiben. Nicht eindeutige Preise SHALL als unbekannt gekennzeichnet sein; es SHALL kein Preis erfunden werden.

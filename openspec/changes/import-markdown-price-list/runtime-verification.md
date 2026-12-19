@@ -10,3 +10,8 @@
 
 - 45 Node-Tests bestanden. Der Live-Test in Foundry V14.363/Ilaris 14.2.1 erstellte eine Waffe im isolierten Welt-Testkompendium, konfigurierte es vorübergehend als Ilaris-Waffenkompendium und prüfte Preis 2 → 7, K 9 → 10,5 und Erhalt anderer Flags. Rüstung und Waffenzeilen waren im allgemeinen Import nicht auswählbar.
 - Testkompendium und Test-Actor entfernt; Ilaris-Waffenkompendium-Einstellung und Modulkonfiguration wiederhergestellt. Mehrdeutige Treffer, fehlende Quellen, gesperrte Ziele, unberechtigte Nutzer und geänderte Ausgangswerte zusätzlich über Unit-Tests geprüft.
+
+## Gesamtauswahl
+
+- Foundry-Live-Test: Ein Klick markiert Einträge aus zwei Tabellen; Einzelauswahl setzt den Zwischenzustand, ein Zielwechsel erhält die Auswahl, Bestätigung und Dublettenschutz bleiben aktiv. Separate Gesamtauswahl für abgleichbare Waffen wurde geprüft. Testdaten und Einstellungen bereinigt.
+- 47 Node-Tests bestanden; gezieltes ESLint für neue und betroffene JavaScript-Dateien ohne Fehler. OpenSpec-Validierung bestanden.

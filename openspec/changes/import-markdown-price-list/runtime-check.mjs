@@ -42,13 +42,18 @@ try {
         name: 'probe.md',
         mimeType: 'text/markdown',
         buffer: Buffer.from(
-            '## Ausrüstung\n| Gegenstand | Preis |\n|---|---|\n| IAAS-Testseil | 0,5 S |\n| IAAS-Testband | 30–75 S pro Band |'
+            '## Ausrüstung\n| Gegenstand | Preis |\n|---|---|\n| IAAS-Testseil | 0,5 S |\n## Werkzeuge\n| Gegenstand | Preis |\n|---|---|\n| IAAS-Testband | 30–75 S pro Band |'
         ),
     });
     await app.getByText('IAAS-Testseil').waitFor();
+    await app.locator('[data-select-all-items]').check();
     await app.locator('[data-pack]').selectOption('__new__');
+    assert.equal(await app.locator('[data-row]:checked').count(), 2);
     await app.locator('[data-new-pack]').fill(testLabel);
-    await app.locator('[data-select-table]').first().check();
+    assert.equal(await app.locator('[data-row]:checked').count(), 2);
+    await app.locator('[data-row]').first().uncheck();
+    assert.equal(await app.locator('[data-select-all-items]').evaluate(input => input.indeterminate), true);
+    await app.locator('[data-select-all-items]').check();
     await app.locator('[data-action="import"]').click();
     await page
         .getByRole('button', { name: /ja|yes/i })
@@ -71,7 +76,7 @@ try {
     assert.equal(state.docs.length, 2);
     assert.equal(state.docs.find(d => d.name === 'IAAS-Testseil').price, 0.5);
     assert.equal(state.docs.find(d => d.name === 'IAAS-Testband').flags.priceStatus, 'unspecified');
-    await app.locator('[data-select-table]').first().check();
+    await app.locator('[data-select-all-items]').check();
     await app.locator('[data-action="import"]').click();
     await page
         .getByRole('button', { name: /ja|yes/i })
@@ -167,9 +172,8 @@ try {
     assert.equal(await app.locator('[data-row]').count(), 0);
     await app.locator('[data-action="planWeapons"]').evaluate(element => element.click());
     await app.getByText('IAAS-Testwaffe').waitFor();
-    await app.locator('[data-weapon-row]').evaluate(element => {
-        element.checked = true;
-    });
+    await app.locator('[data-select-all-weapons]').evaluate(element => element.click());
+    assert.equal(await app.locator('[data-weapon-row]:checked').count(), 1);
     await app.locator('[data-action="updateWeapons"]').evaluate(element => element.click());
     await page
         .getByRole('button', { name: /ja|yes/i })

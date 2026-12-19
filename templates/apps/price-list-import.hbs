@@ -31,6 +31,7 @@
     {{#if weaponPlan}}
     <section>
         <h3>Waffenabgleich – nur eindeutige Treffer in entsperrten Weltkompendien</h3>
+        <label><input type="checkbox" data-select-all-weapons> Alle abgleichbaren Waffen auswählen</label>
         {{#each weaponPlan.unavailable}}<p class="iaas-import-warning">Kompendium nicht verfügbar: {{this}}</p>{{/each}}
         <div class="iaas-import-list"><table><thead><tr><th>Auswahl</th><th>Waffe</th><th>Kompendium / Status</th><th>Preis alt → neu</th><th>K alt → neu</th></tr></thead><tbody>
         {{#each weaponPlan.rows}}
@@ -40,6 +41,7 @@
         <button type="button" data-action="updateWeapons">Ausgewählte Waffen aktualisieren</button>
     </section>
     {{/if}}
+    <label><input type="checkbox" data-select-all-items> Alle importierbaren Gegenstände auswählen</label>
     <div class="iaas-import-list">
         {{#each tables}}
         <section data-table>
@@ -53,7 +55,7 @@
                 <thead><tr><th>Auswahl</th><th>Zeile</th><th>Gegenstand</th><th>Preisangabe</th><th>Hinweis</th></tr></thead>
                 <tbody>
                 {{#each rows}}
-                <tr><td><input type="checkbox" data-row value="{{id}}"></td><td>{{line}}</td><td>{{name}}</td><td>{{priceText}}</td><td>{{#if duplicate}}Bereits im Ziel{{/if}}</td></tr>
+                <tr><td><input type="checkbox" data-row value="{{id}}" {{#if selected}}checked{{/if}}></td><td>{{line}}</td><td>{{name}}</td><td>{{priceText}}</td><td>{{#if duplicate}}Bereits im Ziel{{/if}}</td></tr>
                 {{/each}}
                 </tbody>
             </table>

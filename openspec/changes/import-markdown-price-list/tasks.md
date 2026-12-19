@@ -34,3 +34,10 @@
 - [x] 6.3 In `scripts/components/weapon-price-sync.js` eine sichere Vorschau und selektive Aktualisierung der konfigurierten Waffenkompendien implementieren.
 - [x] 6.4 In `scripts/apps/price-list-import.js` und `templates/apps/price-list-import.hbs` den getrennten bestätigten Waffenabgleich mit alten/neuen Werten und Ausschluss von Waffen/Rüstungen aus dem Gegenstandsimport integrieren.
 - [x] 6.5 In `openspec/changes/import-markdown-price-list/runtime-verification.md` Tests, Lint und Foundry-Live-Prüfung mit eigenem Testkompendium dokumentieren.
+
+## 7. Gesamtauswahl
+
+- [x] 7.1 In `scripts/components/_spec_/price-list-selection.spec.js` Auswahl, Abwahl, Teilzustand und getrennte Auswahl von Gegenständen und Waffen testen.
+- [x] 7.2 In `scripts/components/price-list-selection.js` und `scripts/apps/price-list-import.js` synchronisierte Gesamtauswahl implementieren.
+- [x] 7.3 In `templates/apps/price-list-import.hbs` die Gesamtauswahl für Gegenstände und geeignete Waffen anbieten.
+- [x] 7.4 Tests, Lint und Foundry-V14-Live-Test ausführen und in `openspec/changes/import-markdown-price-list/runtime-verification.md` dokumentieren.

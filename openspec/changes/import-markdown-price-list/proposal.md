@@ -10,6 +10,7 @@ Die Gruppe pflegt ihre Preisliste als Markdown und möchte daraus in neuen Found
 - Einfache numerische Silbertalerpreise im Ilaris-Preisfeld ablegen; Preisspannen, Mengen und Zusätze verlustfrei erhalten, ohne Werte zu erfinden.
 - Keine automatische Synchronisierung bestehender Charaktergegenstände, keine Kauf-, Geld- oder Crafting-Automatik und keine automatische Löschung bei erneutem Import.
 - Waffenzeilen nicht als allgemeine Gegenstände anlegen, sondern Preis und optionalen K-Wert nach Vorschau in bestehenden, in Ilaris konfigurierten Waffenkompendien aktualisieren. Rüstungszeilen vorerst vollständig ausschließen.
+- Gesamtauswahl für alle importierbaren Gegenstände und separat alle eindeutig abgleichbaren Waffen; die jeweilige Bestätigung und bestehenden Schutzprüfungen bleiben erhalten.
 
 ## Capabilities
 

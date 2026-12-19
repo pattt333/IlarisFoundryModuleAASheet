@@ -2,6 +2,7 @@ import { parsePriceList } from '../components/price-list-parser.js';
 import { importRows } from '../components/price-list-import.js';
 import { CRAFTING_MODULE_ID, CRAFTING_FLAG } from '../components/crafting-item-metadata.js';
 import { planWeaponUpdates, applyWeaponUpdates } from '../components/weapon-price-sync.js';
+import { setSelection, syncSelection } from '../components/price-list-selection.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 const PATH = 'modules/ilaris-alternative-actor-sheet/templates/apps/price-list-import.hbs';
@@ -28,6 +29,7 @@ export class PriceListImport extends HandlebarsApplicationMixin(ApplicationV2) {
         this.selectedPack = '';
         this.weaponPlan = null;
         this.weaponResult = null;
+        this.itemSelection = new Set();
     }
 
     async _prepareContext(options) {
@@ -57,6 +59,7 @@ export class PriceListImport extends HandlebarsApplicationMixin(ApplicationV2) {
                 ...table,
                 rows: table.rows.map(row => ({
                     ...row,
+                    selected: this.itemSelection.has(row.id),
                     duplicate: known.has(JSON.stringify([row.name, 'gegenstand'])),
                 })),
             })),
@@ -85,6 +88,7 @@ export class PriceListImport extends HandlebarsApplicationMixin(ApplicationV2) {
             try {
                 if (file.size > 5 * 1024 * 1024) throw new Error('Die Datei darf höchstens 5 MB groß sein.');
                 this.tables = parsePriceList(await file.text());
+                this.itemSelection.clear();
                 this.weaponPlan = null;
                 this.weaponResult = null;
                 this.fileName = file.name;
@@ -98,14 +102,44 @@ export class PriceListImport extends HandlebarsApplicationMixin(ApplicationV2) {
             this.selectedPack = event.currentTarget.value;
             await this.render();
         });
-        this.element.querySelectorAll('[data-select-table]').forEach(control => {
-            control.addEventListener('change', () => {
-                const table = control.closest('[data-table]');
-                table.querySelectorAll('[data-row]').forEach(row => {
-                    row.checked = control.checked;
-                });
-            });
-        });
+        const element = this.element;
+        const syncItems = () => {
+            syncSelection(element.querySelector('[data-select-all-items]'), element.querySelectorAll('[data-row]'));
+            element
+                .querySelectorAll('[data-select-table]')
+                .forEach(control =>
+                    syncSelection(control, control.closest('[data-table]').querySelectorAll('[data-row]'))
+                );
+        };
+        const syncWeapons = () =>
+            syncSelection(
+                element.querySelector('[data-select-all-weapons]'),
+                element.querySelectorAll('[data-weapon-row]')
+            );
+        this.selectionController?.abort();
+        this.selectionController = new AbortController();
+        element.addEventListener(
+            'change',
+            event => {
+                const target = event.target;
+                if (target.matches('[data-select-all-items]'))
+                    setSelection(element.querySelectorAll('[data-row]'), target.checked);
+                if (target.matches('[data-select-table]'))
+                    setSelection(target.closest('[data-table]').querySelectorAll('[data-row]'), target.checked);
+                if (target.matches('[data-select-all-items], [data-select-table], [data-row]')) {
+                    this.itemSelection = new Set(
+                        Array.from(element.querySelectorAll('[data-row]:checked'), input => input.value)
+                    );
+                    syncItems();
+                }
+                if (target.matches('[data-select-all-weapons]'))
+                    setSelection(element.querySelectorAll('[data-weapon-row]'), target.checked);
+                if (target.matches('[data-select-all-weapons], [data-weapon-row]')) syncWeapons();
+            },
+            { signal: this.selectionController.signal }
+        );
+        syncItems();
+        syncWeapons();
     }
 
     static async onImport() {
@@ -162,6 +196,7 @@ export class PriceListImport extends HandlebarsApplicationMixin(ApplicationV2) {
                 allowDuplicates,
                 create: data => Item.implementation.create(data, { pack: pack.collection }),
             });
+            this.itemSelection.clear();
             await this.render();
         } catch (error) {
             ui.notifications.error(`Import fehlgeschlagen: ${error.message}`);
