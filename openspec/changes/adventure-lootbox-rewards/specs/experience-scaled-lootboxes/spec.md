@@ -48,6 +48,10 @@ Die Ziehung SHALL überwiegend Materialien sowie konfigurierte Verbrauchsgegenst
 - **WHEN** die bestätigte Konfiguration für eine höhere Erfahrungsstufe eine höhere MQ5-Chance vorsieht
 - **THEN** wird diese Wahrscheinlichkeit bei der Ziehung verwendet, ohne MQ0 auszuschließen, sofern die Konfiguration dies nicht vorsieht
 
+#### Scenario: Vorhandene Materialien unterschiedlicher Qualität
+- **WHEN** Materialien verschiedener MQ aus der Lootbox entnommen werden
+- **THEN** bleiben die Gegenstände getrennt und ihre vorhandenen Qualitäts- und Preisdaten erhalten
+
 ### Requirement: Gruppen-Vorteil Lootgoblin
 
 Nach Bestätigung der tatsächlichen Vorteilsregel SHALL mindestens ein Lootgoblin in der Gruppe höchstens eine zusätzliche, unabhängig gewürfelte Box pro Abenteuerbelohnung bewirken.

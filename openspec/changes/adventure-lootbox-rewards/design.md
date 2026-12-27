@@ -1,12 +1,12 @@
 ## Context
 
-Ilaris-Vorteile sind Actor-Items vom Typ `vorteil`. IAAS unterstützt optionale Material- und MQ-Flags; der bisherige Markdown-Import setzt diese beim Anlegen noch nicht. Die externe Preisliste enthält zehn Materialpakete und MQ1-Grundpreise. Item Piles 3.3.4 kann Tabellen auswerten und Kisten befüllen; automatisches Würfeln beim Platzieren ist nicht nachgewiesen. Das bestehende unversionierte Händler-Proposal ist unabhängig und keine Voraussetzung.
+Ilaris-Vorteile sind Actor-Items vom Typ `vorteil`. IAAS unterstützt optionale Material- und MQ-Flags. Materialartikel der verschiedenen Qualitätsstufen werden separat bereitgestellt. Item Piles 3.3.4 kann Tabellen auswerten und Kisten befüllen; automatisches Würfeln beim Platzieren ist nicht nachgewiesen. Das bestehende unversionierte Händler-Proposal ist unabhängig und keine Voraussetzung.
 
 ## Goals / Non-Goals
 
-**Goals:** Eine Gruppen-Auswertung, sechs Erfahrungsstufen, konfigurierbare Qualitäts- und Mengenziehungen, eine wiederverwendbare Item-Piles-Box und separate importierbare Materialien MQ0–MQ5.
+**Goals:** Eine Gruppen-Auswertung, sechs Erfahrungsstufen, konfigurierbare Qualitäts- und Mengenziehungen, eine wiederverwendbare Item-Piles-Box und die Verwendung vorhandener separater Materialien MQ0–MQ5.
 
-**Non-Goals:** KI, Bewertung des Spielspaßes, geheime Bewertung der Spielleitung, Änderung des Ilaris-Systems oder Item-Piles-Codes, automatische Preislisten-Updates ohne Zustimmung und pauschale Änderungen vorhandener Kompendien.
+**Non-Goals:** KI, Bewertung des Spielspaßes, geheime Bewertung der Spielleitung, Änderung des Ilaris-Systems oder Item-Piles-Codes sowie Erstellung, Bepreisung oder Import des Materialkatalogs.
 
 ## Decisions
 
@@ -32,11 +32,9 @@ Foundry `RollTable`/Item-Piles-Tabellen werden als editierbare Fundlisten verwen
 
 Beim Befüllen werden ein persistenter Platzierungszustand und ein verifizierter GM-seitiger Koordinator verwendet. Doppelereignisse, konkurrierende Clients, Neustart und Fehler dürfen keine doppelte Befüllung oder stillen Ersatzwurf verursachen. Solange das Ergebnis unklar ist, erfolgt kein automatischer Retry; GM erhält nachvollziehbaren Wiederherstellungsweg. Item Piles übernimmt Kistenansicht und Entnahme; keine zusätzlichen Spielerberechtigungen erschleichen. Fehlendes/inaktives Item Piles oder ungültige Konfiguration führt zu verständlichem Stopp vor Befüllung.
 
-### Materialkatalog und Import
+### Vorhandener Materialkatalog
 
-Für jedes der zehn Materialpakete eigene, eindeutig benannte Listeneinträge MQ0–MQ5 erstellen. Ausgangspreis ist der jeweilige MQ1-Preis: MQ0 75 %, MQ1 100 %, MQ2 125 %, MQ3 150 %, MQ4 200 %, MQ5 250 %. Exakte Dezimalarithmetik verwenden: Holz 0,1 S bei MQ1 wird zu 0,075 S bei MQ0; Metall 0,9 S zu 0,675 S bei MQ0 beziehungsweise 2,25 S bei MQ5. Keine stillen Rundungen. MQ4/MQ5 als seltene Funde/Belohnungen behandeln; ihre Existenz im Katalog bedeutet nicht automatisch reguläre Händlerverfügbarkeit.
-
-Die Preisliste benötigt explizite parsebare Materialart und MQ; nicht aus dem Namen raten. `scripts/components/price-list-parser.js` und `scripts/apps/price-list-import.js` übernehmen die Daten in das vorhandene `flags.ilaris-alternative-actor-sheet.crafting`-Schema. Gleiche Namen/Typen, bereits importierte alte MQ1-Einträge und deren eventuelle Umbenennung/Verwaisung vorab im Import anzeigen; kein bestehendes Welt-Item oder Pack ohne explizite GM-Bestätigung überschreiben oder löschen. Einmaliger, wiederholbarer Import muss Dubletten vermeiden. Die tatsächliche externe MD-Datei liegt außerhalb des Repositorys; Schreibfreigabe einholen, keine Kopie als stillschweigenden Ersatz ausgeben.
+Die Lootbox verwendet separat bereitgestellte Materialartikel MQ0–MQ5 als Einträge der konfigurierten Zufallstabellen. Fehlende Qualitätsstufen werden verständlich gemeldet und nicht erfunden. Beim Befüllen und Entnehmen müssen unterschiedliche Qualitätsstufen getrennt bleiben und vorhandene Item-Daten erhalten bleiben. Die Pflege von Preisliste, Preisen und Import gehört nicht zu diesem Change.
 
 ### UI-Schichten
 
@@ -45,17 +43,17 @@ Die Preisliste benötigt explizite parsebare Materialart und MQ; nicht aus dem N
 ## Risks / Trade-offs
 
 - [Kleine Gruppen und GM-sichtbarer Verkehr] → Aggregat kann indirekt identifizieren; Verfahren und Grenzen vor Implementierung prüfen, bei unzureichender Anonymität pausieren.
-- [Ungenaue Preise oder Qualitätsverlust] → Dezimalwerte ohne Rundung erhalten und Transfer/Stacking je MQ live testen.
+- [Qualitätsverlust] → vorhandene Item-Daten erhalten und Transfer/Stacking je MQ live testen.
 - [Verknüpfte Actoren oder mehrfache Hooks] → separate Token-Bestände, einmaliger Koordinator und sichere Fehlerbehandlung testen.
 - [Gewichtungen und Lootgoblin nicht abschließend entschieden] → ausdrücklich vor Implementierung bestätigen; keine erfundenen Balancingwerte.
 
 ## Testing Strategy
 
-Reine `node:test`-Funktionen nach bestehenden `_spec_`-Mustern für Gewichtung, Zuordnung, ungültige Daten, deterministische Zufallsquellen und alle Qualitätsfaktoren. Import-Tests für MQ0, Nachkommastellen, Konflikte und Wiederholung. Live in Foundry V14 mit GM, zwei Spielern, aktivem Item Piles und isolierten Tests: tatsächliche Datenschutzgrenzen, Abgabe/Abschluss, Box-Erstellung, gleichzeitige Aktionen, Lootgoblin, unabhängige zweite Kiste, Item-Entnahme und getrennte MQ. Keine Annahme eines vorhandenen `npm test`; `npm run lint` und gezielte Node-Tests verwenden.
+Reine `node:test`-Funktionen nach bestehenden `_spec_`-Mustern für Gewichtung, Zuordnung, ungültige Daten, deterministische Zufallsquellen und Qualitätsauswahl. Live in Foundry V14 mit GM, zwei Spielern, aktivem Item Piles und isolierten Tests: tatsächliche Datenschutzgrenzen, Abgabe/Abschluss, Box-Erstellung, gleichzeitige Aktionen, Lootgoblin, unabhängige zweite Kiste, Item-Entnahme und getrennte MQ. Keine Annahme eines vorhandenen `npm test`; `npm run lint` und gezielte Node-Tests verwenden.
 
 ## Migration Plan
 
-Keine automatische Migration. Vor externen Änderungen Schreibfreigabe und Backup klären; Konflikte im Zielkompendium sichtbar machen. Deaktivierung lässt bestehende Actoren/Items unangetastet. Rücknahme der Markdown-Erweiterung nur nach manueller Prüfung bereits importierter Gegenstände; keine automatische Löschung.
+Keine automatische Migration oder Änderung der Preisliste. Deaktivierung lässt bestehende Actoren und Items unangetastet.
 
 ## Open Questions
 
@@ -63,5 +61,4 @@ Keine automatische Migration. Vor externen Änderungen Schreibfreigabe und Backu
 - Welche Spieler dürfen abstimmen, wann darf der GM trotz fehlender Antworten abschließen, und wie wird Anonymität gegenüber Mehrfachstimmen technisch erreichbar?
 - Bestätigt der tatsächliche Lootgoblin-Vorteil die zusätzliche Box; wie soll sie platziert werden?
 - Unterordner im Helden-Ordner einschließen? Wie Konflikte und unpassende Actor-Typen anzeigen?
-- Externe Preisliste: Format für die expliziten MQ-/Materialspalten und Umgang mit den bereits importierten MQ1-Artikeln nach GM-Freigabe festlegen.
 - Wann gilt ein zuletzt abgeschlossenes Ergebnis als veraltet oder nicht mehr für das aktuelle Abenteuer verwendbar?
