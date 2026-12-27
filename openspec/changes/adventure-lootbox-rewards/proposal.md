@@ -5,7 +5,7 @@ Nach Abenteuern soll eine wiederverwendbare Lootbox Belohnungen aus der Preislis
 ## What Changes
 
 - Ein GM startet eine anonyme Abenteuer-Auswertung mit zwei Single-Choice-Fragen zu Einfluss auf die Spielwelt und Zufriedenheit mit der eigenen Figur. Nur das Gruppenergebnis ist sichtbar; Spielspaß wird nicht abgefragt. Welt-Impact zählt stärker, als Ausgangspunkt doppelt so stark.
-- Eine konfigurierte Item-Piles-Box wird beim Platzieren auf der Szene einmalig und für jede Platzierung unabhängig befüllt. Der GM ordnet ihr ein abgeschlossenes Auswertungsergebnis zu; Ergebnisse, fehlende Antworten und Mehrfachplatzierungen sind nachvollziehbar zu behandeln.
+- Eine konfigurierte Item-Piles-Box verwendet beim Platzieren automatisch das zuletzt abgeschlossene Auswertungsergebnis und wird einmalig sowie für jede Platzierung unabhängig befüllt. Ohne abgeschlossenes Ergebnis wird nicht gewürfelt und die Spielleitung erhält einen Hinweis; eine manuelle Zuordnung ist nicht nötig.
 - Die Gruppe wird über einen konfigurierten Actor-Ordner und den Typ `held` bestimmt. Die sechs Erfahrungsstufen reichen von keinem Vorteil über Unerfahrener Neuling, Hoffnungsvoller Jungheld, Kompetenter Abenteuerer und Angesehener Veteran bis Berühmter Held. Uneinheitliche oder mehrdeutige Zuordnungen erfordern eine GM-Entscheidung.
 - Foundry-Zufallstabellen liefern mehrheitlich Materialien sowie Verbrauchsgüter wie Verbände, Dietriche und Tränke. Belohnungsstufe und Erfahrung beeinflussen Qualitäts- und Mengenchancen; konkrete Werte werden vor Implementierung gemeinsam festgelegt.
 - Der Vorteil Lootgoblin bewirkt voraussichtlich einmal pro Gruppe eine zusätzliche, unabhängig gewürfelte Box; seine genaue Regel und Platzierung sind vor Implementierung zu bestätigen.

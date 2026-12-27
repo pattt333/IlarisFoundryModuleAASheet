@@ -8,7 +8,7 @@
 ## 2. Unit Tests
 
 - [ ] 2.1 In `scripts/components/_spec_/adventure-survey.spec.js` Fragevalidierung, Gewichtung, Ergebnisgrenzen, ungültige und fehlende Antworten testen.
-- [ ] 2.2 In `scripts/components/_spec_/lootbox-rewards.spec.js` Gruppenfilter, Erfahrungsstufen, Konflikte, Lootgoblin, Wahrscheinlichkeiten, unabhängige Ziehungen und Wiederholungsfälle testen.
+- [ ] 2.2 In `scripts/components/_spec_/lootbox-rewards.spec.js` Gruppenfilter, Erfahrungsstufen, Konflikte, Lootgoblin, Wahrscheinlichkeiten, automatische Ergebniswahl, fehlendes und späteres Ergebnis, unabhängige Ziehungen und Wiederholungsfälle testen.
 - [ ] 2.3 In `scripts/components/_spec_/price-list-parser.spec.js` explizite Materialart, MQ0–MQ5 und exakte Preise testen; in `scripts/components/_spec_/price-list-import.spec.js` Konflikte und wiederholten Import testen.
 
 ## 3. Materialkatalog und Import
@@ -22,19 +22,19 @@
 
 - [ ] 4.1 In `scripts/components/adventure-survey.js` validierte Antworten, bestätigte Gewichtung und Ergebnisermittlung implementieren; keine individuellen Antworten offenlegen.
 - [ ] 4.2 In `scripts/apps/adventure-survey-dialog.js` GM-gesteuerten Auswertungsablauf und sichere, nach Aufgabe 1.3 geprüfte Kommunikation implementieren.
-- [ ] 4.3 In `scripts/components/lootbox-rewards.js` Gruppenbestimmung, Vorteilszuordnung, validierte Tabellenziehung und einmalige Item-Piles-Befüllung implementieren.
+- [ ] 4.3 In `scripts/components/lootbox-rewards.js` Gruppenbestimmung, Vorteilszuordnung, automatische Auswahl des zuletzt abgeschlossenen Ergebnisses, validierte Tabellenziehung und einmalige Item-Piles-Befüllung implementieren.
 - [ ] 4.4 In `scripts/apps/lootbox-config-dialog.js` Auswahl von Gruppenordner, Vorlage, Tabellen und bestätigten Drop-Regeln implementieren.
 - [ ] 4.5 In `module.js` Settings, UI-Einstiege und die nach Aufgabe 1.2 verifizierten Hooks registrieren.
 
 ## 5. Oberfläche
 
 - [ ] 5.1 In `templates/apps/adventure-survey-dialog.hbs` zwei Fragen, Datenschutzhinweis und Gruppenergebnis darstellen.
-- [ ] 5.2 In `templates/apps/lootbox-config.hbs` Gruppenordner, Tabellen, Fehler und Zuordnung der Auswertung zu Boxen darstellen.
+- [ ] 5.2 In `templates/apps/lootbox-config.hbs` Gruppenordner, Tabellen, verwendetes Auswertungsergebnis und Fehler darstellen, ohne manuelle Zuordnung zu verlangen.
 - [ ] 5.3 In `styles/adventure-survey-dialog.css` die Oberflächen mit vorhandenen Modulfarbvariablen gestalten und das Stylesheet in `module.json` registrieren.
 
 ## 6. E2E Tests und Validierung
 
 - [ ] 6.1 In `openspec/changes/adventure-lootbox-rewards/runtime-verification.md` die Szenarien aus `specs/adventure-reward-survey/spec.md` mit GM und mindestens zwei Spielern prüfen: Teilnahme, Datenschutz einschließlich Nachrichten/Dokumenten, Mehrfachabgabe und Ergebnis.
-- [ ] 6.2 In `openspec/changes/adventure-lootbox-rewards/runtime-verification.md` die Szenarien aus `specs/experience-scaled-lootboxes/spec.md` in Foundry V14 mit Item Piles prüfen: getrennte Platzierungen, mehrfaches Ereignis, ungleiche Erfahrung, Lootgoblin, Fehler, parallele Aktionen und fehlende Module.
+- [ ] 6.2 In `openspec/changes/adventure-lootbox-rewards/runtime-verification.md` die Szenarien aus `specs/experience-scaled-lootboxes/spec.md` in Foundry V14 mit Item Piles prüfen: automatische Ergebniswahl, fehlendes und späteres Ergebnis, getrennte Platzierungen, mehrfaches Ereignis, ungleiche Erfahrung, Lootgoblin, Fehler, parallele Aktionen und fehlende Module.
 - [ ] 6.3 In `openspec/changes/adventure-lootbox-rewards/runtime-verification.md` die Szenarien aus `specs/quality-priced-material-catalog/spec.md` prüfen: alle MQ, Preise, wiederholter Import und getrennte Entnahme unterschiedlicher MQ; bestehende Markdown-Importfälle als Regression ausführen.
 - [ ] 6.4 Die gezielten Node-Tests, `npm run lint`, `git diff --check` und `openspec validate adventure-lootbox-rewards --strict` ausführen und Ergebnisse in `openspec/changes/adventure-lootbox-rewards/runtime-verification.md` dokumentieren.
