@@ -14,22 +14,22 @@ Das Modul SHALL die Gruppe anhand eines konfigurierten Actor-Ordners und Actor-T
 
 ### Requirement: Einmalig befüllte Item-Piles-Lootbox
 
-Eine ausdrücklich konfigurierte Box SHALL bei Platzierung in einer Szene automatisch das zuletzt abgeschlossene Gruppenergebnis übernehmen und für diese Platzierung unabhängig anhand dieses Ergebnisses und der Gruppenmerkmale befüllt werden. Eine manuelle Zuordnung SHALL nicht erforderlich sein. Item Piles SHALL die Kiste und Gegenstandsentnahme bereitstellen.
+Nach gültigem Abschluss einer Auswertung SHALL automatisch eine konfigurierte Item-Piles-Box mit dem Ergebnis und den Gruppenmerkmalen erstellt und unabhängig befüllt werden. Die Box SHALL auf dem nächsten geeigneten freien Feld zur Mitte der für die Auswertung vorgesehenen Szene erscheinen. Manuelles Platzieren oder Zuordnen SHALL nicht erforderlich sein. Item Piles SHALL die Kiste und Gegenstandsentnahme bereitstellen.
 
-#### Scenario: Automatische Ergebniswahl
-- **WHEN** eine Lootbox nach Abschluss einer Auswertung platziert wird
-- **THEN** verwendet sie automatisch das zuletzt abgeschlossene Ergebnis, ohne eine Zuordnung durch die Spielleitung zu verlangen
+#### Scenario: Automatische Erstellung
+- **WHEN** eine gültige Abenteuer-Auswertung abgeschlossen wird
+- **THEN** wird ihre Lootbox automatisch auf einem geeigneten freien Feld nahe der Mitte der vorgesehenen Szene erstellt und mit diesem Ergebnis befüllt
 
-#### Scenario: Keine abgeschlossene Auswertung
-- **WHEN** eine Lootbox platziert wird und kein abgeschlossenes Ergebnis vorhanden ist
-- **THEN** bleibt sie unbefüllt und die Spielleitung erhält einen verständlichen Hinweis
+#### Scenario: Kein freies Feld oder keine gültige Szene
+- **WHEN** kein geeignetes freies Feld oder keine gültige Szene gefunden wird
+- **THEN** wird keine andere Szene stillschweigend gewählt oder ein belegtes Feld überschrieben und die Spielleitung erhält einen verständlichen Hinweis
 
 #### Scenario: Späteres Ergebnis
-- **WHEN** nach der Platzierung eine weitere Auswertung abgeschlossen wird
-- **THEN** behält die bereits platzierte Box ihr ursprüngliches Ergebnis und wird nicht erneut befüllt
+- **WHEN** nach der Erstellung eine weitere Auswertung abgeschlossen wird
+- **THEN** behält die bereits erstellte Box ihr ursprüngliches Ergebnis und wird nicht erneut befüllt
 
-#### Scenario: Zwei Platzierungen
-- **WHEN** die Spielleitung die Vorlage zweimal mit gültiger Konfiguration platziert
+#### Scenario: Zwei abgeschlossene Auswertungen
+- **WHEN** zwei unterschiedliche Auswertungen mit gültiger Konfiguration abgeschlossen werden
 - **THEN** hat jede Kiste ihren eigenen unabhängig gezogenen Bestand und die Vorlage bleibt unverändert
 
 #### Scenario: Wiederholtes Ereignis
