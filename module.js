@@ -19,6 +19,7 @@ import { VorteileCacheRefresh } from './scripts/apps/vorteile-cache-refresh.js';
 import { registerHandlebarsHelpers } from './scripts/handlebars-helpers.js';
 import { shouldHandleWeapon } from './scripts/components/fernkampfoption.js';
 import { PriceListImport } from './scripts/apps/price-list-import.js';
+import { GoogleSheetSync } from './scripts/apps/google-sheet-sync.js';
 import { registerCraftingItemMetadata } from './scripts/components/crafting-item-metadata.js';
 import {
     addFernkampfoption,
@@ -186,6 +187,22 @@ Hooks.once('init', async function () {
         hint: 'Erstellt Gegenstände aus einer Markdown-Tabelle in einem Weltkompendium.',
         icon: 'fas fa-file-import',
         type: PriceListImport,
+        restricted: true,
+    });
+    game.settings.register(MODULE_ID, 'googleSheetId', {
+        name: 'Google-Sheet-ID für Gegenstände',
+        hint: 'Die Tabelle für den Gegenstandsabgleich. Der Zugriff erfolgt lesend.',
+        scope: 'world',
+        config: false,
+        type: String,
+        default: '1lDk5iPP-m6NdXzzH44Cr8uKnxLj7fCCgIsOIMrCMqE0',
+    });
+    game.settings.registerMenu(MODULE_ID, 'googleSheetSync', {
+        name: 'Google-Sheet-Gegenstände synchronisieren',
+        label: 'Sheet-Abgleich öffnen',
+        hint: 'Prüft Änderungen aus Google Sheets vor der Übernahme in ein Weltkompendium.',
+        icon: 'fas fa-arrows-rotate',
+        type: GoogleSheetSync,
         restricted: true,
     });
     console.log('Ilaris Alternative Actor Sheet | Initializing module');
