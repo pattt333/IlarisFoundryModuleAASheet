@@ -1,0 +1,38 @@
+<section class="iaas-sheet-sync-content">
+    <p>Der Abgleich liest die Tabellenblätter „Alchemie und Tränke“ und „Ausrüstung und Gegenstände“. Die Vorschau verändert keine Gegenstände.</p>
+    <div class="iaas-sync-controls">
+        <label>Google-Sheet-ID oder URL <input type="text" data-sheet value="{{sheetInput}}" {{#if busy}}disabled{{/if}}></label>
+        <label>Zielkompendium
+            <select data-pack {{#if busy}}disabled{{/if}}>
+                <option value="">Bitte auswählen</option>
+                {{#each packs}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+        </label>
+    </div>
+    <button type="button" data-action="preview" {{#if busy}}disabled{{/if}}>Sync: Änderungen prüfen</button>
+    {{#if result}}
+    <section class="iaas-sync-result">
+        <strong>Ergebnis: {{result.created.length}} erstellt, {{result.updated.length}} aktualisiert, {{result.deleted.length}} gelöscht, {{result.failed.length}} fehlgeschlagen.</strong>
+        {{#each result.failed}}<p>Fehler: {{name}} {{error}}</p>{{/each}}
+    </section>
+    {{/if}}
+    {{#if hasPlan}}
+    <p>Neue und geänderte Einträge sind vorausgewählt. Fehlende Einträge werden nur gelöscht, wenn sie ausdrücklich ausgewählt und bestätigt werden.</p>
+    <div class="iaas-sync-list">
+        <table>
+            <thead><tr><th>Auswahl</th><th>Status</th><th>Gegenstand</th><th>Änderungen</th></tr></thead>
+            <tbody>
+                {{#each rows}}
+                <tr>
+                    <td>{{#if selectable}}<input type="checkbox" data-sync-row value="{{id}}" {{#if selected}}checked{{/if}} {{#if ../busy}}disabled{{/if}} aria-label="{{name}} auswählen">{{/if}}</td>
+                    <td>{{statusLabel}}{{#if delete}} – Löschen{{/if}}</td>
+                    <td>{{name}}</td>
+                    <td>{{#each changes}}<p><b>{{field}}:</b> {{old}} → {{new}}</p>{{/each}}{{#if reason}}<p>{{reason}}</p>{{/if}}</td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+    </div>
+    <button type="button" data-action="apply" {{#if busy}}disabled{{/if}}>Ausgewählte Änderungen anwenden</button>
+    {{/if}}
+</section>

@@ -10,6 +10,7 @@
 .iaas-item-apply-window,
 .iaas-fertigkeit-dialog,
 .iaas-weapon-builder-window,
+.iaas-google-sheet-sync,
 .target-selection-dialog,
 .initiative-dialog,
 .mass-initiative-dialog,
@@ -110,6 +111,7 @@ body.theme-dark .ilaris.sheet.actor.alternative,
 body.theme-dark .iaas-item-apply-window,
 body.theme-dark .iaas-fertigkeit-dialog,
 body.theme-dark .iaas-weapon-builder-window,
+body.theme-dark .iaas-google-sheet-sync,
 body.theme-dark .target-selection-dialog,
 body.theme-dark .initiative-dialog,
 body.theme-dark .mass-initiative-dialog,
@@ -1433,4 +1435,43 @@ body.theme-dark .ilaris.sheet.actor.alternative .editor * {
 
 .ilaris.sheet.actor.alternative .ilaris-button-icon {
     padding-right: 0 !important;
+}
+
+.iaas-google-sheet-sync .iaas-sheet-sync-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    height: 100%;
+    color: var(--color-text-primary);
+    background: var(--color-surface-base);
+}
+
+.iaas-google-sheet-sync .iaas-sync-controls {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.iaas-google-sheet-sync .iaas-sync-controls label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.iaas-google-sheet-sync .iaas-sync-list {
+    flex: 1;
+    overflow: auto;
+}
+
+.iaas-google-sheet-sync .iaas-sync-list table {
+    width: 100%;
+}
+
+.iaas-google-sheet-sync .iaas-sync-list td p {
+    margin-block: 0.2rem;
+    overflow-wrap: anywhere;
+}
+
+.iaas-google-sheet-sync .iaas-sync-result {
+    max-height: 10rem;
+    overflow: auto;
 }
